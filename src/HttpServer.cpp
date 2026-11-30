@@ -155,16 +155,18 @@ void DotaHttpServer::handleClient(SOCKET clientSocket) {
     else if (path == "/api/deliver" && method == "POST") {
         int pathNodes[50];
         int pathLen = 0;
+        int totalDistance = 0;
         int visitedNodes[50];
         int visitedLen = 0;
         std::string msg;
 
-        bool ok = engine.prosesPengirimanKurir(msg, pathNodes, pathLen, visitedNodes, visitedLen);
+        bool ok = engine.prosesPengirimanKurir(msg, pathNodes, pathLen, totalDistance, visitedNodes, visitedLen);
 
         std::stringstream json;
         json << "{\n";
         json << "  \"success\": " << (ok ? "true" : "false") << ",\n";
         json << "  \"message\": \"" << msg << "\",\n";
+        json << "  \"totalDistance\": " << totalDistance << ",\n";
         json << "  \"path\": [";
         for (int i = 0; i < pathLen; i++) {
             json << pathNodes[i] << (i < pathLen - 1 ? ", " : "");
@@ -187,6 +189,11 @@ void DotaHttpServer::handleClient(SOCKET clientSocket) {
         std::stringstream json;
         json << "{\"success\": " << (ok ? "true" : "false") << ", \"message\": \"" << msg << "\"}";
         sendResponse(clientSocket, "200 OK", "application/json", json.str());
+    }
+    else if (path == "/api/dijkstra") {
+        int startId = std::stoi(params["start"].empty() ? "1" : params["start"]);
+        int targetId = std::stoi(params["target"].empty() ? "5" : params["target"]);
+        sendResponse(clientSocket, "200 OK", "application/json", engine.getDijkstraRouteAsJson(startId, targetId));
     }
     else if (path == "/api/bfs") {
         int startId = std::stoi(params["start"].empty() ? "1" : params["start"]);
@@ -217,6 +224,19 @@ void DotaHttpServer::handleClient(SOCKET clientSocket) {
     else if (path == "/app.js") {
         sendFile(clientSocket, "app.js", "application/javascript");
     }
+    else if (path.rfind("/Image/", 0) == 0 && path.find("..") == std::string::npos) {
+        // Aset gambar (minimap) dari folder web/Image
+        std::string mime = "application/octet-stream";
+        size_t dot = path.find_last_of('.');
+        if (dot != std::string::npos) {
+            std::string ext = path.substr(dot);
+            if (ext == ".png") mime = "image/png";
+            else if (ext == ".jpg" || ext == ".jpeg") mime = "image/jpeg";
+            else if (ext == ".webp") mime = "image/webp";
+            else if (ext == ".svg") mime = "image/svg+xml";
+        }
+        sendFile(clientSocket, path.substr(1), mime);
+    }
     else {
         sendResponse(clientSocket, "404 Not Found", "text/plain", "Endpoint Not Found");
     }
@@ -237,13 +257,28 @@ bool DotaHttpServer::start() {
         return false;
     }
 
+    BOOL reuseOpt = TRUE;
+    setsockopt(listenSocket, SOL_SOCKET, SO_REUSEADDR, (char*)&reuseOpt, sizeof(reuseOpt));
+
     sockaddr_in serverAddr;
     serverAddr.sin_family = AF_INET;
-    serverAddr.sin_addr.s_addr = INADDR_ANY;
+    serverAddr.sin_addr.s_addr = inet_addr("127.0.0.1");
     serverAddr.sin_port = htons(port);
 
-    if (bind(listenSocket, (sockaddr*)&serverAddr, sizeof(serverAddr)) == SOCKET_ERROR) {
-        std::cerr << "Bind gagal pada port " << port << "\n";
+    int maxAttempts = 5;
+    bool bound = false;
+    for (int i = 0; i < maxAttempts; i++) {
+        serverAddr.sin_port = htons(port);
+        if (bind(listenSocket, (sockaddr*)&serverAddr, sizeof(serverAddr)) != SOCKET_ERROR) {
+            bound = true;
+            break;
+        }
+        std::cerr << "Port " << port << " tidak dapat di-bind, mencoba port " << (port + 1) << "...\n";
+        port++;
+    }
+
+    if (!bound) {
+        std::cerr << "Bind gagal pada semua percobaan port.\n";
         closesocket(listenSocket);
         WSACleanup();
         return false;

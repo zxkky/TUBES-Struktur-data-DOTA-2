@@ -26,9 +26,9 @@ void runDotaConsoleMode(DotaEngine& engine, DotaDatabase& db) {
         std::cout << "------------------------------------------------------\n";
         std::cout << " 1. Beli Item Hero & Pesan Pengiriman (Enqueue)\n";
         std::cout << " 2. Batalkan Pesanan dari Antrean (Cancel Order)\n";
-        std::cout << " 3. Terbangkan Kurir via Algoritma BFS (Dequeue & Deliver)\n";
+        std::cout << " 3. Terbangkan Kurir via Algoritma DIJKSTRA (Dequeue & Deliver)\n";
         std::cout << " 4. Tampilkan Antrean & Status Semua Hero\n";
-        std::cout << " 5. Cari Rute Pengiriman menggunakan BFS (Simulator)\n";
+        std::cout << " 5. Cari Rute Dijkstra vs BFS (Simulator Jalur & Bobot Jarak)\n";
         std::cout << " 6. Lihat Riwayat Pengiriman (Delivery History)\n";
         std::cout << " 7. Kembalikan Kurir ke Base (Fountain)\n";
         std::cout << " 8. Maju Waktu (+30s Passive Gold)\n";
@@ -102,13 +102,14 @@ void runDotaConsoleMode(DotaEngine& engine, DotaDatabase& db) {
             break;
         }
         case 3: {
-            std::cout << "\n--- Kurir Mengantar Item via BFS ---\n";
-            int path[50], pathLen = 0, vis[50], visLen = 0;
+            std::cout << "\n--- Kurir Mengantar Item via Algoritma DIJKSTRA ---\n";
+            int path[50], pathLen = 0, totalDist = 0, vis[50], visLen = 0;
             std::string msg;
-            bool ok = engine.prosesPengirimanKurir(msg, path, pathLen, vis, visLen);
+            bool ok = engine.prosesPengirimanKurir(msg, path, pathLen, totalDist, vis, visLen);
             std::cout << msg << "\n";
             if (ok) {
-                std::cout << "Langkah Eksplorasi BFS: ";
+                std::cout << "Total Bobot Jarak Tempuh: " << totalDist << " meter\n";
+                std::cout << "Urutan Eksplorasi Dijkstra: ";
                 for (int i = 0; i < visLen; i++) {
                     MapVertexNode* vn = findVertex(engine.mapGraph, vis[i]);
                     if (vn) std::cout << vn->name << (i < visLen - 1 ? " -> " : "");
@@ -133,22 +134,25 @@ void runDotaConsoleMode(DotaEngine& engine, DotaDatabase& db) {
             break;
         }
         case 5: {
-            std::cout << "\n--- Cari Rute Pengiriman dengan BFS ---\n";
+            std::cout << "\n--- Cari Rute Pengiriman dengan Dijkstra (Shortest Path) ---\n";
             std::cout << "ID Titik Awal (misal 1: Radiant Fountain): ";
             int sId, tId;
             std::cin >> sId;
             std::cout << "ID Titik Tujuan (misal 5: River Mid): ";
             std::cin >> tId;
 
-            int path[50], pathLen = 0, vis[50], visLen = 0;
-            bool found = engine.cariRuteBFS(sId, tId, path, pathLen, vis, visLen);
+            int path[50], pathLen = 0, totalDist = 0, vis[50], visLen = 0;
+            bool found = engine.cariRuteDijkstra(sId, tId, path, pathLen, totalDist, vis, visLen);
             if (found) {
-                std::cout << "\n[Rute BFS Ditemukan]: ";
+                std::cout << "\n[Rute Dijkstra Ditemukan]: ";
                 for (int i = 0; i < pathLen; i++) {
                     MapVertexNode* vn = findVertex(engine.mapGraph, path[i]);
                     if (vn) std::cout << "[" << vn->name << "]" << (i < pathLen - 1 ? " -> " : "");
                 }
-                std::cout << "\nUrutan Eksplorasi Node BFS: ";
+                std::cout << "\nTotal Bobot Jarak: " << totalDist << " meter\n";
+                std::cout << "Estimasi Waktu Terbang Kurir (Speed " << engine.courier.speed << "m/s): "
+                          << (engine.courier.speed > 0 ? (totalDist / engine.courier.speed) : 0) << " detik\n";
+                std::cout << "Urutan Eksplorasi Node Dijkstra: ";
                 for (int i = 0; i < visLen; i++) {
                     MapVertexNode* vn = findVertex(engine.mapGraph, vis[i]);
                     if (vn) std::cout << vn->name << (i < visLen - 1 ? ", " : "");
@@ -163,7 +167,8 @@ void runDotaConsoleMode(DotaEngine& engine, DotaDatabase& db) {
             std::cout << "\n--- Riwayat Pengiriman Kurir (" << engine.historyCount << " item) ---\n";
             for (int i = engine.historyCount - 1; i >= 0; i--) {
                 std::cout << "  #" << engine.history[i].orderId << " [" << engine.history[i].deliveredAt << "] "
-                          << engine.history[i].itemName << " -> " << engine.history[i].heroName << "\n"
+                          << engine.history[i].itemName << " -> " << engine.history[i].heroName 
+                          << " (Jarak: " << engine.history[i].totalDistance << "m)\n"
                           << "    Jalur: " << engine.history[i].routeString << "\n";
             }
             if (engine.historyCount == 0) std::cout << "  (Belum ada pengiriman selesai)\n";

@@ -17,9 +17,11 @@
 
 /* SVG Map Corridor / Edges */
 .map-edge {
-    stroke: #334155;
-    stroke-width: 2.5;
-    stroke-dasharray: 6, 4;
+    stroke: rgba(248, 250, 252, 0.75);
+    stroke-width: 3;
+    stroke-dasharray: 8, 6;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
     transition: stroke 0.3s, stroke-width 0.3s;
 }
 
@@ -27,7 +29,47 @@
     stroke: #f59e0b;
     stroke-width: 4.5;
     stroke-dasharray: none;
-    filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.9));
+    filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.95));
+}
+
+/* Edge Distance Weight Badges */
+.edge-weight-rect {
+    fill: #090d16;
+    stroke: #243046;
+    stroke-width: 1.2;
+    rx: 5px;
+    ry: 5px;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
+    transition: all 0.3s ease;
+}
+
+.edge-weight-text {
+    font-size: 10.5px;
+    font-weight: 700;
+    fill: #f59e0b;
+    font-family: 'Rajdhani', sans-serif;
+    letter-spacing: 0.5px;
+    pointer-events: none;
+    text-anchor: middle;
+    dominant-baseline: central;
+}
+
+.edge-weight-group:hover .edge-weight-rect {
+    fill: #1e293b;
+    stroke: #f59e0b;
+    stroke-width: 2;
+}
+
+.edge-weight-group.highlighted .edge-weight-rect {
+    fill: #f59e0b;
+    stroke: #ffffff;
+    stroke-width: 2;
+    filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.8));
+}
+
+.edge-weight-group.highlighted .edge-weight-text {
+    fill: #090d16;
+    font-weight: 800;
 }
 
 /* SVG Vertices / Nodes */
@@ -61,15 +103,18 @@
 }
 
 .map-node-label {
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 700;
-    fill: #cbd5e1;
+    fill: #f8fafc;
+    stroke: #05080d;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
     pointer-events: none;
     letter-spacing: 0.5px;
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
 }
 
-/* Hero Marker Styling */
+/* Hero Marker Styling in Map */
 .hero-marker-circle {
     fill: #06b6d4;
     stroke: #ffffff;
@@ -81,7 +126,10 @@
     font-size: 12px;
     font-weight: 800;
     fill: #67e8f9;
-    text-shadow: 0 0 6px rgba(0, 0, 0, 0.95);
+    stroke: #05080d;
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
     pointer-events: none;
     letter-spacing: 0.5px;
 }
@@ -92,6 +140,33 @@
 }
 #courier-icon {
     transition: x 0.55s cubic-bezier(0.25, 1, 0.5, 1), y 0.55s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* Hero Selection Card Interactivity */
+.hero-card {
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer;
+    user-select: none;
+}
+
+.hero-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(245, 158, 11, 0.6);
+    background-color: rgba(22, 30, 46, 0.95);
+}
+
+.hero-card.selected {
+    border-color: #f59e0b !important;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(16, 22, 34, 0.9) 100%) !important;
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.25), inset 0 0 0 1px #f59e0b;
+}
+
+.hero-card.selected .hero-select-badge {
+    display: flex;
+}
+
+.hero-card:not(.selected) .hero-select-badge {
+    display: none;
 }
 
 /* Toast Active State */
