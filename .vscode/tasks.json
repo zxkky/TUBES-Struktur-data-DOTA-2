@@ -1,0 +1,34 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "type": "shell",
+            "label": "Build DOTA 2 Web Backend",
+            "command": "g++",
+            "args": [
+                "-std=c++17",
+                "-static",
+                "-static-libgcc",
+                "-static-libstdc++",
+                "src/main.cpp",
+                "src/Queue.cpp",
+                "src/Graph.cpp",
+                "src/DotaEngine.cpp",
+                "src/Database.cpp",
+                "src/HttpServer.cpp",
+                "-o",
+                "${workspaceFolder}/dota2/Dota2Courier.exe",
+                "-lws2_32",
+                "-lsqlite3"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/dota2"
+            },
+            "problemMatcher": ["$gcc"],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        }
+    ]
+}
