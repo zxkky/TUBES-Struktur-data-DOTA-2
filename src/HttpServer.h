@@ -2,6 +2,7 @@
 #define HTTP_SERVER_H
 
 #include <string>
+#include <mutex>
 #include <winsock2.h>
 #include "DotaEngine.h"
 #include "Database.h"
@@ -14,6 +15,7 @@ private:
     DotaEngine& engine;
     DotaDatabase& db;
     std::string webDir;
+    std::mutex stateMutex;
 
     void handleClient(SOCKET clientSocket);
     void sendResponse(SOCKET clientSocket, const std::string& status, const std::string& contentType, const std::string& body);

@@ -9,8 +9,7 @@
 enum CourierState {
     COURIER_IDLE_AT_BASE,
     COURIER_DELIVERING,
-    COURIER_RETURNING,
-    COURIER_IDLE_AT_FIELD
+    COURIER_RETURNING
 };
 
 // Data Hero dalam Pertandingan
@@ -21,7 +20,7 @@ struct Hero {
     int locationNodeId;     // Node lokasi di map Graph
     int gold;
     int itemsReceived;
-    std::string avatar;     // Kode visual hero ("sf", "am", "axe", "rubick", "cm")
+    std::string avatar;     // Kode visual hero
 };
 
 // Data Kurir
@@ -31,7 +30,7 @@ struct Courier {
     CourierState state;
     bool hasItem;
     DeliveryOrder activeOrder;
-    int speed;              // Kecepatan terbang dalam m/s (default 380)
+    int speed;
 };
 
 // Riwayat Pengiriman
@@ -42,7 +41,6 @@ struct DeliveryHistoryItem {
     int itemCost;
     std::string deliveredAt;
     std::string routeString;
-    int totalDistance;      // Bobot jarak tempuh pengiriman (meter)
 };
 
 // Engine Permainan DOTA 2 - Courier Delivery System
@@ -75,22 +73,17 @@ public:
     // 2. Batalkan Pesanan (Fitur Wajib)
     bool batalkanPesanan(int orderId, std::string& outMsg);
 
-    // 3. Proses Pengiriman Kurir via ALGORITMA DIJKSTRA (Subprogram 2)
-    bool prosesPengirimanKurir(std::string& routeMsg, int pathOut[], int& pathLen, int& totalDistance, int visitedOut[], int& visitedLen);
+    // 3. Proses Pengiriman Kurir via BFS (Subprogram 2)
+    bool prosesPengirimanKurir(std::string& routeMsg, int pathOut[], int& pathLen, int visitedOut[], int& visitedLen);
 
-    // 4. Cari Rute Pengiriman menggunakan Dijkstra (Weighted Shortest Path)
-    bool cariRuteDijkstra(int startId, int targetId, int pathOut[], int& pathLen, int& totalDistance, int visitedOut[], int& visitedLen);
-
-    // 5. Cari Rute Pengiriman menggunakan BFS (Unweighted Fewest Hops)
+    // 4. Cari Rute Pengiriman menggunakan BFS (Fitur Wajib)
     bool cariRuteBFS(int startId, int targetId, int pathOut[], int& pathLen, int visitedOut[], int& visitedLen);
 
-    // 6. Kembalikan Kurir ke Base (Fountain)
+    // 5. Kembalikan Kurir ke Base (Fountain)
     bool kembalikanKurirKeBase(std::string& routeMsg, int pathOut[], int& pathLen);
 
     // Format Data ke JSON untuk Konsumsi Frontend Website
-    static std::string escapeJson(const std::string& input);
     std::string getStateAsJson();
-    std::string getDijkstraRouteAsJson(int startId, int targetId);
     std::string getBfsRouteAsJson(int startId, int targetId);
 
     // Update Waktu Pertandingan

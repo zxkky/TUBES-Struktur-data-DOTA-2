@@ -4,8 +4,6 @@
 #include <sstream>
 #include <thread>
 #include <map>
-#include <cctype>
-#include <algorithm>
 
 DotaHttpServer::DotaHttpServer(int portNum, DotaEngine& eng, DotaDatabase& database, const std::string& publicDir)
     : port(portNum), listenSocket(INVALID_SOCKET), isRunning(false), engine(eng), db(database), webDir(publicDir) {}
@@ -16,16 +14,14 @@ DotaHttpServer::~DotaHttpServer() {
 
 static std::string urlDecode(const std::string& src) {
     std::string ret;
-    for (size_t i = 0; i < src.length(); i++) {
-        if (src[i] == '%' && i + 2 < src.length() &&
-            std::isxdigit(static_cast<unsigned char>(src[i + 1])) &&
-            std::isxdigit(static_cast<unsigned char>(src[i + 2]))) {
-            unsigned int ii = 0;
-            std::stringstream ss;
-            ss << std::hex << src.substr(i + 1, 2);
-            ss >> ii;
-            ret += static_cast<char>(ii);
-            i += 2;
+    char ch;
+    int i, ii;
+    for (i = 0; i < (int)src.length(); i++) {
+        if (src[i] == '%') {
+            sscanf(src.substr(i + 1, 2).c_str(), "%x", &ii);
+            ch = static_cast<char>(ii);
+            ret += ch;
+            i = i + 2;
         } else if (src[i] == '+') {
             ret += ' ';
         } else {
@@ -33,68 +29,6 @@ static std::string urlDecode(const std::string& src) {
         }
     }
     return ret;
-}
-
-static int safeStoi(const std::string& val, int defaultVal) {
-    if (val.empty()) return defaultVal;
-    try {
-        size_t idx = 0;
-        int parsed = std::stoi(val, &idx);
-        return (idx == val.size()) ? parsed : defaultVal;
-    } catch (...) {
-        return defaultVal;
-    }
-}
-
-static size_t extractContentLength(const std::string& headers) {
-    std::istringstream stream(headers);
-    std::string line;
-    while (std::getline(stream, line)) {
-        std::string lower = line;
-        std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        const std::string prefix = "content-length:";
-        if (lower.rfind(prefix, 0) == 0) {
-            std::string numStr = line.substr(prefix.size());
-            size_t first = numStr.find_first_not_of(" \t\r\n");
-            size_t last = numStr.find_last_not_of(" \t\r\n");
-            if (first != std::string::npos && last != std::string::npos) {
-                int len = safeStoi(numStr.substr(first, last - first + 1), 0);
-                return (len > 0) ? static_cast<size_t>(len) : 0;
-            }
-        }
-    }
-    return 0;
-}
-
-static bool readFullHttpRequest(SOCKET clientSocket, std::string& outRequest) {
-    const size_t MAX_REQ_SIZE = 65536;
-    char buffer[4096];
-    outRequest.clear();
-
-    size_t headerEnd = std::string::npos;
-    size_t expectedTotal = 0;
-
-    while (outRequest.size() < MAX_REQ_SIZE) {
-        int bytesReceived = recv(clientSocket, buffer, sizeof(buffer), 0);
-        if (bytesReceived <= 0) break;
-
-        outRequest.append(buffer, static_cast<size_t>(bytesReceived));
-
-        if (headerEnd == std::string::npos) {
-            headerEnd = outRequest.find("\r\n\r\n");
-            if (headerEnd != std::string::npos) {
-                size_t contentLength = extractContentLength(outRequest.substr(0, headerEnd));
-                if (contentLength > MAX_REQ_SIZE) contentLength = MAX_REQ_SIZE;
-                expectedTotal = headerEnd + 4 + contentLength;
-            }
-        }
-
-        if (headerEnd != std::string::npos && outRequest.size() >= expectedTotal) {
-            break;
-        }
-    }
-
-    return !outRequest.empty();
 }
 
 static std::map<std::string, std::string> parseQueryString(const std::string& query) {
@@ -123,13 +57,7 @@ void DotaHttpServer::sendResponse(SOCKET clientSocket, const std::string& status
     response << body;
 
     std::string resStr = response.str();
-    size_t totalSent = 0;
-    size_t totalLen = resStr.length();
-    while (totalSent < totalLen) {
-        int sent = send(clientSocket, resStr.data() + totalSent, static_cast<int>(totalLen - totalSent), 0);
-        if (sent <= 0) break;
-        totalSent += static_cast<size_t>(sent);
-    }
+    send(clientSocket, resStr.c_str(), static_cast<int>(resStr.length()), 0);
 }
 
 void DotaHttpServer::sendFile(SOCKET clientSocket, const std::string& relativePath, const std::string& contentType) {
@@ -147,14 +75,16 @@ void DotaHttpServer::sendFile(SOCKET clientSocket, const std::string& relativePa
 }
 
 void DotaHttpServer::handleClient(SOCKET clientSocket) {
-    DWORD timeoutMs = 5000;
-    setsockopt(clientSocket, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
+    char buffer[4096];
+    int bytesReceived = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
 
-    std::string request;
-    if (!readFullHttpRequest(clientSocket, request)) {
+    if (bytesReceived <= 0) {
         closesocket(clientSocket);
         return;
     }
+
+    buffer[bytesReceived] = '\0';
+    std::string request(buffer);
 
     // Parsing Request Line: METHOD PATH HTTP/1.1
     std::istringstream reqStream(request);
@@ -176,76 +106,65 @@ void DotaHttpServer::handleClient(SOCKET clientSocket) {
         queryString = fullUri.substr(qPos + 1);
     }
 
-    std::map<std::string, std::string> params = parseQueryString(queryString);
-    if (method == "POST") {
+    // Jika POST, cek apakah parameter ada di body
+    if (method == "POST" && queryString.empty()) {
         size_t bodyPos = request.find("\r\n\r\n");
         if (bodyPos != std::string::npos) {
-            std::string bodyStr = request.substr(bodyPos + 4);
-            std::map<std::string, std::string> bodyParams = parseQueryString(bodyStr);
-            for (const auto& kv : bodyParams) {
-                params[kv.first] = kv.second;
-            }
+            queryString = request.substr(bodyPos + 4);
         }
     }
+    std::map<std::string, std::string> params = parseQueryString(queryString);
 
     // ==========================================
     // ROUTING REST API
     // ==========================================
     if (path == "/api/state") {
-        std::lock_guard<std::mutex> lock(stateMutex);
         sendResponse(clientSocket, "200 OK", "application/json", engine.getStateAsJson());
     }
     else if (path == "/api/order" && method == "POST") {
-        int heroId = safeStoi(params["heroId"], 1);
+        int heroId = std::stoi(params["heroId"].empty() ? "1" : params["heroId"]);
         std::string item = params["item"].empty() ? "Bottle" : params["item"];
-        int cost = safeStoi(params["cost"], 675);
+        int cost = std::stoi(params["cost"].empty() ? "675" : params["cost"]);
         bool isPrio = (params["priority"] == "1" || params["priority"] == "true");
-        int targetNodeId = safeStoi(params["targetNodeId"], 0);
+        int targetNodeId = std::stoi(params["targetNodeId"].empty() ? "0" : params["targetNodeId"]);
 
-        std::lock_guard<std::mutex> lock(stateMutex);
         std::string msg;
         bool ok = engine.beliItemDanPesanKurir(heroId, item, cost, isPrio, targetNodeId, msg);
         std::stringstream json;
-        json << "{\"success\": " << (ok ? "true" : "false") << ", \"message\": \"" << DotaEngine::escapeJson(msg) << "\"}";
+        json << "{\"success\": " << (ok ? "true" : "false") << ", \"message\": \"" << msg << "\"}";
         sendResponse(clientSocket, "200 OK", "application/json", json.str());
     }
     else if (path == "/api/move-hero" && method == "POST") {
-        int heroId = safeStoi(params["heroId"], 1);
-        int nodeId = safeStoi(params["nodeId"], 1);
+        int heroId = std::stoi(params["heroId"].empty() ? "1" : params["heroId"]);
+        int nodeId = std::stoi(params["nodeId"].empty() ? "1" : params["nodeId"]);
 
-        std::lock_guard<std::mutex> lock(stateMutex);
         std::string msg;
         bool ok = engine.pindahkanHero(heroId, nodeId, msg);
         std::stringstream json;
-        json << "{\"success\": " << (ok ? "true" : "false") << ", \"message\": \"" << DotaEngine::escapeJson(msg) << "\"}";
+        json << "{\"success\": " << (ok ? "true" : "false") << ", \"message\": \"" << msg << "\"}";
         sendResponse(clientSocket, "200 OK", "application/json", json.str());
     }
     else if (path == "/api/cancel" && method == "POST") {
-        int orderId = safeStoi(params["orderId"], 0);
-
-        std::lock_guard<std::mutex> lock(stateMutex);
+        int orderId = std::stoi(params["orderId"].empty() ? "0" : params["orderId"]);
         std::string msg;
         bool ok = engine.batalkanPesanan(orderId, msg);
         std::stringstream json;
-        json << "{\"success\": " << (ok ? "true" : "false") << ", \"message\": \"" << DotaEngine::escapeJson(msg) << "\"}";
+        json << "{\"success\": " << (ok ? "true" : "false") << ", \"message\": \"" << msg << "\"}";
         sendResponse(clientSocket, "200 OK", "application/json", json.str());
     }
     else if (path == "/api/deliver" && method == "POST") {
         int pathNodes[50];
         int pathLen = 0;
-        int totalDistance = 0;
         int visitedNodes[50];
         int visitedLen = 0;
         std::string msg;
 
-        std::lock_guard<std::mutex> lock(stateMutex);
-        bool ok = engine.prosesPengirimanKurir(msg, pathNodes, pathLen, totalDistance, visitedNodes, visitedLen);
+        bool ok = engine.prosesPengirimanKurir(msg, pathNodes, pathLen, visitedNodes, visitedLen);
 
         std::stringstream json;
         json << "{\n";
         json << "  \"success\": " << (ok ? "true" : "false") << ",\n";
-        json << "  \"message\": \"" << DotaEngine::escapeJson(msg) << "\",\n";
-        json << "  \"totalDistance\": " << totalDistance << ",\n";
+        json << "  \"message\": \"" << msg << "\",\n";
         json << "  \"path\": [";
         for (int i = 0; i < pathLen; i++) {
             json << pathNodes[i] << (i < pathLen - 1 ? ", " : "");
@@ -263,46 +182,26 @@ void DotaHttpServer::handleClient(SOCKET clientSocket) {
         int pathNodes[50];
         int pathLen = 0;
         std::string msg;
-
-        std::lock_guard<std::mutex> lock(stateMutex);
         bool ok = engine.kembalikanKurirKeBase(msg, pathNodes, pathLen);
 
         std::stringstream json;
-        json << "{\n";
-        json << "  \"success\": " << (ok ? "true" : "false") << ",\n";
-        json << "  \"message\": \"" << DotaEngine::escapeJson(msg) << "\",\n";
-        json << "  \"path\": [";
-        for (int i = 0; i < pathLen; i++) {
-            json << pathNodes[i] << (i < pathLen - 1 ? ", " : "");
-        }
-        json << "]\n";
-        json << "}";
+        json << "{\"success\": " << (ok ? "true" : "false") << ", \"message\": \"" << msg << "\"}";
         sendResponse(clientSocket, "200 OK", "application/json", json.str());
     }
-    else if (path == "/api/dijkstra") {
-        int startId = safeStoi(params["start"], 1);
-        int targetId = safeStoi(params["target"], 5);
-        std::lock_guard<std::mutex> lock(stateMutex);
-        sendResponse(clientSocket, "200 OK", "application/json", engine.getDijkstraRouteAsJson(startId, targetId));
-    }
     else if (path == "/api/bfs") {
-        int startId = safeStoi(params["start"], 1);
-        int targetId = safeStoi(params["target"], 5);
-        std::lock_guard<std::mutex> lock(stateMutex);
+        int startId = std::stoi(params["start"].empty() ? "1" : params["start"]);
+        int targetId = std::stoi(params["target"].empty() ? "5" : params["target"]);
         sendResponse(clientSocket, "200 OK", "application/json", engine.getBfsRouteAsJson(startId, targetId));
     }
     else if (path == "/api/tick" && method == "POST") {
-        std::lock_guard<std::mutex> lock(stateMutex);
         engine.tickSecond(30);
-        sendResponse(clientSocket, "200 OK", "application/json", "{\"success\": true, \"time\": \"" + DotaEngine::escapeJson(engine.getFormattedTime()) + "\"}");
+        sendResponse(clientSocket, "200 OK", "application/json", "{\"success\": true, \"time\": \"" + engine.getFormattedTime() + "\"}");
     }
     else if (path == "/api/save" && method == "POST") {
-        std::lock_guard<std::mutex> lock(stateMutex);
         bool ok = db.saveMatchState(engine);
         sendResponse(clientSocket, "200 OK", "application/json", "{\"success\": " + std::string(ok ? "true" : "false") + "}");
     }
     else if (path == "/api/load" && method == "POST") {
-        std::lock_guard<std::mutex> lock(stateMutex);
         bool ok = db.loadMatchState(engine);
         sendResponse(clientSocket, "200 OK", "application/json", "{\"success\": " + std::string(ok ? "true" : "false") + "}");
     }
@@ -317,19 +216,6 @@ void DotaHttpServer::handleClient(SOCKET clientSocket) {
     }
     else if (path == "/app.js") {
         sendFile(clientSocket, "app.js", "application/javascript");
-    }
-    else if (path.rfind("/Image/", 0) == 0 && path.find("..") == std::string::npos) {
-        // Aset gambar (minimap) dari folder web/Image
-        std::string mime = "application/octet-stream";
-        size_t dot = path.find_last_of('.');
-        if (dot != std::string::npos) {
-            std::string ext = path.substr(dot);
-            if (ext == ".png") mime = "image/png";
-            else if (ext == ".jpg" || ext == ".jpeg") mime = "image/jpeg";
-            else if (ext == ".webp") mime = "image/webp";
-            else if (ext == ".svg") mime = "image/svg+xml";
-        }
-        sendFile(clientSocket, path.substr(1), mime);
     }
     else {
         sendResponse(clientSocket, "404 Not Found", "text/plain", "Endpoint Not Found");
@@ -351,28 +237,13 @@ bool DotaHttpServer::start() {
         return false;
     }
 
-    BOOL reuseOpt = TRUE;
-    setsockopt(listenSocket, SOL_SOCKET, SO_REUSEADDR, (char*)&reuseOpt, sizeof(reuseOpt));
-
     sockaddr_in serverAddr;
     serverAddr.sin_family = AF_INET;
-    serverAddr.sin_addr.s_addr = inet_addr("127.0.0.1");
+    serverAddr.sin_addr.s_addr = INADDR_ANY;
     serverAddr.sin_port = htons(port);
 
-    int maxAttempts = 5;
-    bool bound = false;
-    for (int i = 0; i < maxAttempts; i++) {
-        serverAddr.sin_port = htons(port);
-        if (bind(listenSocket, (sockaddr*)&serverAddr, sizeof(serverAddr)) != SOCKET_ERROR) {
-            bound = true;
-            break;
-        }
-        std::cerr << "Port " << port << " tidak dapat di-bind, mencoba port " << (port + 1) << "...\n";
-        port++;
-    }
-
-    if (!bound) {
-        std::cerr << "Bind gagal pada semua percobaan port.\n";
+    if (bind(listenSocket, (sockaddr*)&serverAddr, sizeof(serverAddr)) == SOCKET_ERROR) {
+        std::cerr << "Bind gagal pada port " << port << "\n";
         closesocket(listenSocket);
         WSACleanup();
         return false;

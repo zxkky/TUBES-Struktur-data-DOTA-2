@@ -3,10 +3,10 @@
 
 #include <string>
 
-// Node untuk Edge Adjacency List (Jalur Udara / Darat Kurir dengan Bobot Jarak)
+// Node untuk Edge Adjacency List (Jalur Udara / Darat Kurir)
 struct MapEdgeNode {
     int targetNodeId;
-    int distance;            // Bobot jarak jalur dalam meter (misal: 450m, 850m)
+    int distance;            // Jarak / travel cost
     MapEdgeNode* next;
 };
 
@@ -24,7 +24,7 @@ struct MapVertexNode {
     MapVertexNode* nextVertex;
 };
 
-// ADT Graph Peta DOTA 2 (Weighted Graph)
+// ADT Graph Peta DOTA 2
 struct DotaMapGraph {
     MapVertexNode* headVertex;
     int vertexCount;
@@ -37,17 +37,11 @@ void addFlightPath(DotaMapGraph& g, int fromId, int toId, int distance, bool bid
 MapVertexNode* findVertex(const DotaMapGraph& g, int id);
 int getVertexCount(const DotaMapGraph& g);
 
-// ALGORITMA UTAMA: DIJKSTRA (Mencari rute pengiriman kurir paling efisien berdasarkan bobot jarak terkecil)
+// ALGORITMA WAJIB: BFS (Breadth-First Search) untuk Pencarian Rute Pengiriman
 // - pathOut: array rute terpendek dari startId ke targetId
 // - pathLength: jumlah node dalam rute
-// - totalDistance: akumulasi bobot jarak terpendek (meter)
-// - visitedOut: urutan eksplorasi node selama relaksasi Dijkstra
-// - visitedCount: jumlah node yang dieksplorasi
-bool findCourierRouteDijkstra(const DotaMapGraph& g, int startId, int targetId, 
-                             int pathOut[], int& pathLength, int& totalDistance,
-                             int visitedOut[], int& visitedCount);
-
-// ALGORITMA PEMBANDING: BFS (Breadth-First Search - rute berdasarkan hop/lompatan unweighted)
+// - visitedOut: urutan eksplorasi node selama proses BFS berlangsung (untuk visualisasi algoritma)
+// - visitedCount: jumlah total node yang dieksplorasi
 bool findCourierRouteBFS(const DotaMapGraph& g, int startId, int targetId, 
                          int pathOut[], int& pathLength, 
                          int visitedOut[], int& visitedCount);

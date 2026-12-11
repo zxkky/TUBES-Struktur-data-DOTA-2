@@ -39,19 +39,19 @@ void DotaEngine::setupDotaMap() {
     addMapVertex(mapGraph, 9, "Dire Mid T1", "Tower", 760, 260);
     addMapVertex(mapGraph, 10, "Dire Fountain", "Base", 880, 120);
 
-    // Jalur Penerbangan Kurir (Edges dengan Bobot Jarak dalam Meter)
-    addFlightPath(mapGraph, 1, 2, 450);   // Fountain <-> Mid T3 (450m)
-    addFlightPath(mapGraph, 1, 6, 850);   // Fountain <-> Top Lane & Secret Shop (850m)
-    addFlightPath(mapGraph, 1, 7, 950);   // Fountain <-> Bot Lane Safelane (950m)
-    addFlightPath(mapGraph, 2, 3, 500);   // Mid T3 <-> Mid T2 (500m)
-    addFlightPath(mapGraph, 3, 4, 520);   // Mid T2 <-> Mid T1 (520m)
-    addFlightPath(mapGraph, 3, 7, 600);   // Mid T2 <-> Bot Lane (600m)
-    addFlightPath(mapGraph, 4, 5, 400);   // Mid T1 <-> River Mid (400m)
-    addFlightPath(mapGraph, 6, 5, 650);   // Top Lane <-> River Mid (650m)
-    addFlightPath(mapGraph, 5, 8, 550);   // River Mid <-> Roshan Pit (550m)
-    addFlightPath(mapGraph, 5, 9, 500);   // River Mid <-> Dire Mid T1 (500m)
-    addFlightPath(mapGraph, 8, 9, 420);   // Roshan <-> Dire Mid T1 (420m)
-    addFlightPath(mapGraph, 9, 10, 750);  // Dire Mid T1 <-> Dire Fountain (750m)
+    // Jalur Penerbangan Kurir (Edges)
+    addFlightPath(mapGraph, 1, 2, 4);   // Fountain <-> Mid T3
+    addFlightPath(mapGraph, 1, 6, 8);   // Fountain <-> Top Lane
+    addFlightPath(mapGraph, 1, 7, 9);   // Fountain <-> Bot Lane
+    addFlightPath(mapGraph, 2, 3, 5);   // Mid T3 <-> Mid T2
+    addFlightPath(mapGraph, 3, 4, 5);   // Mid T2 <-> Mid T1
+    addFlightPath(mapGraph, 3, 7, 6);   // Mid T2 <-> Bot Lane
+    addFlightPath(mapGraph, 4, 5, 4);   // Mid T1 <-> River Mid
+    addFlightPath(mapGraph, 6, 5, 6);   // Top Lane <-> River Mid
+    addFlightPath(mapGraph, 5, 8, 5);   // River Mid <-> Roshan Pit
+    addFlightPath(mapGraph, 5, 9, 5);   // River Mid <-> Dire Mid T1
+    addFlightPath(mapGraph, 8, 9, 4);   // Roshan <-> Dire Mid T1
+    addFlightPath(mapGraph, 9, 10, 7);  // Dire Mid T1 <-> Dire Fountain
 }
 
 void DotaEngine::setupHeroes() {
@@ -93,11 +93,6 @@ bool DotaEngine::beliItemDanPesanKurir(int heroId, const std::string& itemName, 
         return false;
     }
 
-    if (cost < 0) {
-        outMsg = "Harga item tidak valid!";
-        return false;
-    }
-
     if (h->gold < cost) {
         std::stringstream ss;
         ss << "Gold tidak cukup! (" << h->name << " punya: " << h->gold << "g, butuh: " << cost << "g)";
@@ -114,6 +109,8 @@ bool DotaEngine::beliItemDanPesanKurir(int heroId, const std::string& itemName, 
         destNodeId = h->locationNodeId;
         destV = findVertex(mapGraph, destNodeId);
     }
+    // Update posisi hero ke titik pengiriman yang dipilih
+    h->locationNodeId = destNodeId;
 
     DeliveryOrder ord;
     ord.orderId = nextOrderId++;
@@ -177,11 +174,10 @@ bool DotaEngine::batalkanPesanan(int orderId, std::string& outMsg) {
     }
 }
 
-// 3. Proses Pengiriman Kurir menggunakan ALGORITMA DIJKSTRA (Shortest Weighted Path)
-bool DotaEngine::prosesPengirimanKurir(std::string& routeMsg, int pathOut[], int& pathLen, int& totalDistance, int visitedOut[], int& visitedLen) {
+// 3. Proses Pengiriman Kurir menggunakan BFS
+bool DotaEngine::prosesPengirimanKurir(std::string& routeMsg, int pathOut[], int& pathLen, int visitedOut[], int& visitedLen) {
     pathLen = 0;
     visitedLen = 0;
-    totalDistance = 0;
 
     if (isCourierQueueEmpty(deliveryQueue)) {
         routeMsg = "Antrean kurir kosong. Tidak ada barang yang perlu diantar.";
@@ -201,86 +197,63 @@ bool DotaEngine::prosesPengirimanKurir(std::string& routeMsg, int pathOut[], int
         h->locationNodeId = targetNodeId;
     }
 
-    // Hitung rute terpendek dan terefisien dengan algoritma Dijkstra (memperhitungkan bobot jarak/meter)
-    bool found = findCourierRouteDijkstra(mapGraph, courier.currentNodeId, targetNodeId, 
-                                          pathOut, pathLen, totalDistance, visitedOut, visitedLen);
-
-    if (!found) {
-        if (ord.isPriority) {
-            enqueuePriorityDelivery(deliveryQueue, ord);
-        } else {
-            enqueueDelivery(deliveryQueue, ord);
-        }
-        courier.hasItem = false;
-        courier.state = (courier.currentNodeId == 1) ? COURIER_IDLE_AT_BASE : COURIER_IDLE_AT_FIELD;
-        routeMsg = "Rute menuju titik tujuan tidak ditemukan! Pesanan dikembalikan ke antrean.";
-        return false;
-    }
+    // Hitung rute terpendek dengan algoritma BFS
+    bool found = findCourierRouteBFS(mapGraph, courier.currentNodeId, targetNodeId, 
+                                     pathOut, pathLen, visitedOut, visitedLen);
 
     std::stringstream ss;
-    ss << "Kurir berangkat mengantar " << ord.itemName << " ke " << ord.heroName 
-       << " via Dijkstra (Bobot Jarak: " << totalDistance << "m).\n";
+    ss << "Kurir berangkat mengantar " << ord.itemName << " ke " << ord.heroName << " via BFS.\n";
 
-    ss << "Rute: ";
-    for (int i = 0; i < pathLen; i++) {
-        MapVertexNode* vn = findVertex(mapGraph, pathOut[i]);
-        if (vn) ss << vn->name;
-        if (i < pathLen - 1) ss << " -> ";
+    if (found) {
+        ss << "Rute: ";
+        for (int i = 0; i < pathLen; i++) {
+            MapVertexNode* vn = findVertex(mapGraph, pathOut[i]);
+            if (vn) ss << vn->name;
+            if (i < pathLen - 1) ss << " -> ";
+        }
     }
 
-    // Pindahkan kurir ke titik tujuan & perbarui status setelah selesai mengantar
+    // Pindahkan kurir ke titik tujuan
     courier.currentNodeId = targetNodeId;
     courier.hasItem = false;
-    courier.state = (targetNodeId == 1) ? COURIER_IDLE_AT_BASE : COURIER_IDLE_AT_FIELD;
     totalDeliveries++;
 
     if (h != nullptr) {
         h->itemsReceived++;
     }
 
-    // Catat ke Riwayat Pengiriman (geser entri lama jika mencapai kapasitas 100)
-    if (historyCount >= 100) {
-        for (int i = 1; i < 100; i++) {
-            history[i - 1] = history[i];
-        }
-        historyCount = 99;
-    }
-    history[historyCount].orderId = ord.orderId;
-    history[historyCount].heroName = ord.heroName;
-    history[historyCount].itemName = ord.itemName;
-    history[historyCount].itemCost = ord.itemCost;
-    history[historyCount].deliveredAt = getFormattedTime();
-    history[historyCount].totalDistance = totalDistance;
+    // Catat ke Riwayat Pengiriman
+    if (historyCount < 100) {
+        history[historyCount].orderId = ord.orderId;
+        history[historyCount].heroName = ord.heroName;
+        history[historyCount].itemName = ord.itemName;
+        history[historyCount].itemCost = ord.itemCost;
+        history[historyCount].deliveredAt = getFormattedTime();
 
-    std::stringstream ssRoute;
-    for (int i = 0; i < pathLen; i++) {
-        MapVertexNode* vn = findVertex(mapGraph, pathOut[i]);
-        if (vn) ssRoute << vn->name;
-        if (i < pathLen - 1) ssRoute << " -> ";
+        std::stringstream ssRoute;
+        for (int i = 0; i < pathLen; i++) {
+            MapVertexNode* vn = findVertex(mapGraph, pathOut[i]);
+            if (vn) ssRoute << vn->name;
+            if (i < pathLen - 1) ssRoute << " -> ";
+        }
+        history[historyCount].routeString = ssRoute.str();
+        historyCount++;
     }
-    history[historyCount].routeString = ssRoute.str();
-    historyCount++;
 
     routeMsg = ss.str();
     return true;
 }
 
-// 4. Cari Rute Dijkstra Bebas (Weighted Shortest Path)
-bool DotaEngine::cariRuteDijkstra(int startId, int targetId, int pathOut[], int& pathLen, int& totalDistance, int visitedOut[], int& visitedLen) {
-    return findCourierRouteDijkstra(mapGraph, startId, targetId, pathOut, pathLen, totalDistance, visitedOut, visitedLen);
-}
-
-// 5. Cari Rute BFS Bebas (Inspector)
+// 4. Cari Rute BFS Bebas (Inspector)
 bool DotaEngine::cariRuteBFS(int startId, int targetId, int pathOut[], int& pathLen, int visitedOut[], int& visitedLen) {
     return findCourierRouteBFS(mapGraph, startId, targetId, pathOut, pathLen, visitedOut, visitedLen);
 }
 
-// 6. Kembalikan Kurir ke Base (Fountain)
+// 5. Kembalikan Kurir ke Base (Fountain)
 bool DotaEngine::kembalikanKurirKeBase(std::string& routeMsg, int pathOut[], int& pathLen) {
     int dummyVisited[50];
     int dummyLen = 0;
-    int dummyDist = 0;
-    bool found = findCourierRouteDijkstra(mapGraph, courier.currentNodeId, 1, pathOut, pathLen, dummyDist, dummyVisited, dummyLen);
+    bool found = findCourierRouteBFS(mapGraph, courier.currentNodeId, 1, pathOut, pathLen, dummyVisited, dummyLen);
 
     courier.currentNodeId = 1;
     courier.state = COURIER_IDLE_AT_BASE;
@@ -288,42 +261,16 @@ bool DotaEngine::kembalikanKurirKeBase(std::string& routeMsg, int pathOut[], int
     return found;
 }
 
-// Escape string agar aman diserialisasikan ke dalam literal JSON
-std::string DotaEngine::escapeJson(const std::string& input) {
-    std::stringstream ss;
-    for (unsigned char c : input) {
-        switch (c) {
-            case '"':  ss << "\\\""; break;
-            case '\\': ss << "\\\\"; break;
-            case '\b': ss << "\\b"; break;
-            case '\f': ss << "\\f"; break;
-            case '\n': ss << "\\n"; break;
-            case '\r': ss << "\\r"; break;
-            case '\t': ss << "\\t"; break;
-            default:
-                if (c < 0x20) {
-                    ss << "\\u00"
-                       << std::hex << std::uppercase << std::setw(2) << std::setfill('0') << (int)c
-                       << std::dec << std::nouppercase;
-                } else {
-                    ss << c;
-                }
-                break;
-        }
-    }
-    return ss.str();
-}
-
 // Serialisasi State ke JSON untuk REST API
 std::string DotaEngine::getStateAsJson() {
     std::stringstream json;
     json << "{\n";
-    json << "  \"matchTime\": \"" << escapeJson(getFormattedTime()) << "\",\n";
+    json << "  \"matchTime\": \"" << getFormattedTime() << "\",\n";
     json << "  \"totalDeliveries\": " << totalDeliveries << ",\n";
 
     // Kurir
     json << "  \"courier\": {\n";
-    json << "    \"name\": \"" << escapeJson(courier.name) << "\",\n";
+    json << "    \"name\": \"" << courier.name << "\",\n";
     json << "    \"currentNodeId\": " << courier.currentNodeId << ",\n";
     json << "    \"state\": " << (int)courier.state << ",\n";
     json << "    \"speed\": " << courier.speed << "\n";
@@ -334,12 +281,12 @@ std::string DotaEngine::getStateAsJson() {
     for (int i = 0; i < 5; i++) {
         json << "    {\n";
         json << "      \"id\": " << heroes[i].id << ",\n";
-        json << "      \"name\": \"" << escapeJson(heroes[i].name) << "\",\n";
-        json << "      \"role\": \"" << escapeJson(heroes[i].role) << "\",\n";
+        json << "      \"name\": \"" << heroes[i].name << "\",\n";
+        json << "      \"role\": \"" << heroes[i].role << "\",\n";
         json << "      \"locationNodeId\": " << heroes[i].locationNodeId << ",\n";
         json << "      \"gold\": " << heroes[i].gold << ",\n";
         json << "      \"itemsReceived\": " << heroes[i].itemsReceived << ",\n";
-        json << "      \"avatar\": \"" << escapeJson(heroes[i].avatar) << "\"\n";
+        json << "      \"avatar\": \"" << heroes[i].avatar << "\"\n";
         json << "    }" << (i < 4 ? "," : "") << "\n";
     }
     json << "  ],\n";
@@ -352,8 +299,8 @@ std::string DotaEngine::getStateAsJson() {
         if (!firstNode) json << ",\n";
         json << "    {\n";
         json << "      \"id\": " << vn->id << ",\n";
-        json << "      \"name\": \"" << escapeJson(vn->name) << "\",\n";
-        json << "      \"zone\": \"" << escapeJson(vn->zoneType) << "\",\n";
+        json << "      \"name\": \"" << vn->name << "\",\n";
+        json << "      \"zone\": \"" << vn->zoneType << "\",\n";
         json << "      \"x\": " << vn->xPos << ",\n";
         json << "      \"y\": " << vn->yPos << "\n";
         json << "    }";
@@ -392,13 +339,13 @@ std::string DotaEngine::getStateAsJson() {
         json << "    {\n";
         json << "      \"orderId\": " << qCurr->data.orderId << ",\n";
         json << "      \"heroId\": " << qCurr->data.heroId << ",\n";
-        json << "      \"heroName\": \"" << escapeJson(qCurr->data.heroName) << "\",\n";
-        json << "      \"itemName\": \"" << escapeJson(qCurr->data.itemName) << "\",\n";
+        json << "      \"heroName\": \"" << qCurr->data.heroName << "\",\n";
+        json << "      \"itemName\": \"" << qCurr->data.itemName << "\",\n";
         json << "      \"itemCost\": " << qCurr->data.itemCost << ",\n";
         json << "      \"targetNodeId\": " << qCurr->data.heroLocationNodeId << ",\n";
-        json << "      \"targetNodeName\": \"" << escapeJson(destName) << "\",\n";
+        json << "      \"targetNodeName\": \"" << destName << "\",\n";
         json << "      \"isPriority\": " << (qCurr->data.isPriority ? "true" : "false") << ",\n";
-        json << "      \"timestamp\": \"" << escapeJson(qCurr->data.timestamp) << "\"\n";
+        json << "      \"timestamp\": \"" << qCurr->data.timestamp << "\"\n";
         json << "    }";
         firstQ = false;
         qCurr = qCurr->next;
@@ -410,51 +357,15 @@ std::string DotaEngine::getStateAsJson() {
     for (int i = historyCount - 1; i >= 0; i--) { // Newest first
         json << "    {\n";
         json << "      \"orderId\": " << history[i].orderId << ",\n";
-        json << "      \"heroName\": \"" << escapeJson(history[i].heroName) << "\",\n";
-        json << "      \"itemName\": \"" << escapeJson(history[i].itemName) << "\",\n";
+        json << "      \"heroName\": \"" << history[i].heroName << "\",\n";
+        json << "      \"itemName\": \"" << history[i].itemName << "\",\n";
         json << "      \"itemCost\": " << history[i].itemCost << ",\n";
-        json << "      \"deliveredAt\": \"" << escapeJson(history[i].deliveredAt) << "\",\n";
-        json << "      \"route\": \"" << escapeJson(history[i].routeString) << "\",\n";
-        json << "      \"totalDistance\": " << history[i].totalDistance << "\n";
+        json << "      \"deliveredAt\": \"" << history[i].deliveredAt << "\",\n";
+        json << "      \"route\": \"" << history[i].routeString << "\"\n";
         json << "    }" << (i > 0 ? "," : "") << "\n";
     }
     json << "  ]\n";
 
-    json << "}";
-    return json.str();
-}
-
-std::string DotaEngine::getDijkstraRouteAsJson(int startId, int targetId) {
-    int path[50];
-    int pathLen = 0;
-    int totalDist = 0;
-    int visited[50];
-    int visitedLen = 0;
-
-    bool found = cariRuteDijkstra(startId, targetId, path, pathLen, totalDist, visited, visitedLen);
-    int flightTimeSec = (courier.speed > 0) ? (totalDist / courier.speed) : 0;
-    if (courier.speed > 0 && (totalDist % courier.speed) != 0) flightTimeSec += 1;
-
-    std::stringstream json;
-    json << "{\n";
-    json << "  \"found\": " << (found ? "true" : "false") << ",\n";
-    json << "  \"algorithm\": \"Dijkstra (Weighted Shortest Path)\",\n";
-    json << "  \"start\": " << startId << ",\n";
-    json << "  \"target\": " << targetId << ",\n";
-    json << "  \"totalDistance\": " << totalDist << ",\n";
-    json << "  \"flightTimeSec\": " << flightTimeSec << ",\n";
-
-    json << "  \"path\": [";
-    for (int i = 0; i < pathLen; i++) {
-        json << path[i] << (i < pathLen - 1 ? ", " : "");
-    }
-    json << "],\n";
-
-    json << "  \"visited\": [";
-    for (int i = 0; i < visitedLen; i++) {
-        json << visited[i] << (i < visitedLen - 1 ? ", " : "");
-    }
-    json << "]\n";
     json << "}";
     return json.str();
 }

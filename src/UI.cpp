@@ -31,7 +31,7 @@ DotaGUI::~DotaGUI() {
 }
 
 void DotaGUI::registerWindowClass() {
-    WNDCLASSEX wc = { 0 };
+    WNDCLASSEX wc = {};
     wc.cbSize = sizeof(WNDCLASSEX);
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = DotaWindowProc;
@@ -386,8 +386,9 @@ void DotaGUI::onBuyItemClicked() {
     int itemIdx = rand() % 6;
 
     std::string msg;
+    int targetNodeId = engine.heroes[heroIdx].locationNodeId;
     bool ok = engine.beliItemDanPesanKurir(engine.heroes[heroIdx].id, catalog[itemIdx].name, 
-                                          catalog[itemIdx].cost, catalog[itemIdx].isPriority, msg);
+                                          catalog[itemIdx].cost, catalog[itemIdx].isPriority, targetNodeId, msg);
     latestLog = msg;
     if (ok) {
         sound.playGoldPurchase();
@@ -398,7 +399,8 @@ void DotaGUI::onBuyItemClicked() {
 
 void DotaGUI::onDispatchCourierClicked() {
     std::string msg;
-    bool ok = engine.prosesPengirimanKurir(msg);
+    int path[50], pathLen = 0, totalDist = 0, visited[50], visitedLen = 0;
+    bool ok = engine.prosesPengirimanKurir(msg, path, pathLen, totalDist, visited, visitedLen);
     latestLog = msg;
     if (ok) {
         sound.playCourierDelivery();
@@ -408,15 +410,17 @@ void DotaGUI::onDispatchCourierClicked() {
 }
 
 void DotaGUI::onSpeedBurstClicked() {
-    std::string msg;
-    engine.aktifkanSpeedBurst(msg);
-    latestLog = msg;
+    engine.courier.speed = (engine.courier.speed == 380) ? 520 : 380;
+    latestLog = (engine.courier.speed > 380)
+        ? "Speed Burst aktif! Kecepatan kurir meningkat menjadi 520 m/s."
+        : "Kecepatan kurir kembali normal (380 m/s).";
     sound.playSpeedBurst();
 }
 
 void DotaGUI::onReturnBaseClicked() {
     std::string msg;
-    engine.kembalikanKurirKeBase(msg);
+    int path[50], pathLen = 0;
+    engine.kembalikanKurirKeBase(msg, path, pathLen);
     latestLog = msg;
     sound.playClick();
 }
@@ -451,7 +455,7 @@ void DotaGUI::onLoadClicked() {
         latestLog = "[Database] Tidak ada data simpanan pertandingan yang valid.";
     }
 }
-
+  
 void DotaGUI::onToggleSoundClicked() {
     sound.toggleSound();
     if (sound.isEnabled()) {
