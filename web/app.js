@@ -6,6 +6,7 @@
 const API_BASE = (typeof window !== 'undefined' && window.location.origin && window.location.origin.startsWith('http'))
     ? `${window.location.origin}/api`
     : 'http://localhost:8080/api';
+const LOCAL_BACKUP_KEY = 'dota2_courier_save_v1';
 
 // Posisi node di atas minimap 900x900 (web/Image).
 // dx/dy = offset label dari titik, anchor = rata teks label.
@@ -136,6 +137,147 @@ let highlightTimer = null;
 let lastHeroRenderKey = '';
 let lastQueueRenderKey = '';
 let lastHistoryRenderKey = '';
+let runtimeMode = 'detecting'; // 'cpp' | 'wasm' | 'error'
+let wasmModule = null;
+let runtimeInitPromise = null;
+let runtimeTidbConfigured = false;
+
+function updateRuntimeBadge(text, tone = 'slate') {
+    const badge = document.getElementById('runtime-mode-badge');
+    if (!badge) return;
+    const tones = {
+        emerald: 'ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono',
+        amber: 'ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono',
+        sky: 'ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-sky-300 font-mono',
+        slate: 'ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-400 font-mono'
+    };
+    badge.className = tones[tone] || tones.slate;
+    badge.textContent = text;
+}
+
+function loadScript(src) {
+    return new Promise((resolve, reject) => {
+        if (typeof window.createDotaWasm === 'function') {
+            resolve();
+            return;
+        }
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error(`Gagal memuat script ${src}`));
+        document.head.appendChild(s);
+    });
+}
+
+function wasmJson(fnName, argTypes = [], args = []) {
+    if (!wasmModule) throw new Error('WASM engine belum dimuat');
+    const raw = wasmModule.ccall(fnName, 'string', argTypes, args);
+    return JSON.parse(raw);
+}
+
+function hydrateWasmFromState(savedState) {
+    if (!wasmModule || !savedState) return;
+    wasmModule.ccall('wasm_reset_state', null, [], []);
+    const courier = savedState.courier || {};
+    wasmModule.ccall(
+        'wasm_set_match_meta',
+        null,
+        ['number', 'number', 'number', 'number', 'number', 'number'],
+        [
+            Number(savedState.matchTimeSec ?? 180),
+            Number(savedState.totalDeliveries ?? 0),
+            Number(savedState.nextOrderId ?? 501),
+            Number(courier.currentNodeId ?? 1),
+            Number(courier.state ?? 0),
+            Number(courier.speed ?? 380)
+        ]
+    );
+    const heroes = Array.isArray(savedState.heroes) ? savedState.heroes : [];
+    for (const h of heroes) {
+        wasmModule.ccall(
+            'wasm_set_hero_state',
+            null,
+            ['number', 'number', 'number', 'number'],
+            [Number(h.id), Number(h.gold), Number(h.itemsReceived), Number(h.locationNodeId)]
+        );
+    }
+    const queue = Array.isArray(savedState.queue) ? savedState.queue : [];
+    for (const q of queue) {
+        wasmModule.ccall(
+            'wasm_append_saved_order',
+            null,
+            ['number', 'number', 'string', 'string', 'number', 'number', 'number', 'string'],
+            [
+                Number(q.orderId),
+                Number(q.heroId),
+                String(q.heroName || ''),
+                String(q.itemName || ''),
+                Number(q.itemCost ?? 0),
+                q.isPriority ? 1 : 0,
+                Number(q.targetNodeId ?? 1),
+                String(q.timestamp || '')
+            ]
+        );
+    }
+    const history = Array.isArray(savedState.history) ? savedState.history : [];
+    for (const item of history) {
+        wasmModule.ccall(
+            'wasm_append_saved_history',
+            null,
+            ['number', 'string', 'string', 'number', 'string', 'string', 'number'],
+            [
+                Number(item.orderId),
+                String(item.heroName || ''),
+                String(item.itemName || ''),
+                Number(item.itemCost ?? 0),
+                String(item.deliveredAt || ''),
+                String(item.route || ''),
+                Number(item.totalDistance ?? 0)
+            ]
+        );
+    }
+}
+
+async function initRuntime() {
+    if (runtimeInitPromise) return runtimeInitPromise;
+    runtimeInitPromise = (async () => {
+        try {
+            const res = await fetch(`${API_BASE}/health`, { cache: 'no-store' });
+            if (res.ok) {
+                const health = await res.json();
+                if (health && health.runtime === 'cpp-sqlite') {
+                    runtimeMode = 'cpp';
+                    updateRuntimeBadge('C++ Native + SQLite', 'emerald');
+                    return;
+                }
+                if (health && health.runtime === 'vercel-tidb') {
+                    runtimeTidbConfigured = Boolean(health.tidbConfigured);
+                }
+            }
+        } catch (err) {
+            console.warn('Health check fallback ke C++ WASM:', err);
+        }
+
+        try {
+            await loadScript('wasm/dota_engine.js');
+            wasmModule = await window.createDotaWasm({
+                locateFile: (file) => `wasm/${file}`
+            });
+            runtimeMode = 'wasm';
+            updateRuntimeBadge(
+                runtimeTidbConfigured ? 'C++ WASM + TiDB Cloud' : 'C++ WASM (Local Save)',
+                runtimeTidbConfigured ? 'sky' : 'amber'
+            );
+        } catch (wasmErr) {
+            console.error('Gagal inisialisasi WASM:', wasmErr);
+            runtimeMode = 'error';
+            updateRuntimeBadge('Engine Tidak Tersedia', 'slate');
+            showToast('Gagal memuat engine C++ WASM. Pastikan wasm/dota_engine.js & .wasm tersedia.');
+        }
+    })();
+    return runtimeInitPromise;
+}
 
 // Web Audio API Synthesizer (Zero External Audio File)
 let audioCtx = null;
@@ -306,12 +448,19 @@ function renderItemShopGrid() {
     updateSummary();
 }
 
-// Initialize & Fetch State from C++ Backend
+// Initialize & Fetch State from C++ Backend (Native Server or WASM)
 async function fetchState() {
     try {
-        const res = await fetch(`${API_BASE}/state`);
-        if (!res.ok) return;
-        gameState = await res.json();
+        await initRuntime();
+        if (runtimeMode === 'cpp') {
+            const res = await fetch(`${API_BASE}/state`);
+            if (!res.ok) return;
+            gameState = await res.json();
+        } else if (runtimeMode === 'wasm') {
+            gameState = wasmJson('wasm_get_state_json');
+        } else {
+            return;
+        }
         applyNodeLayout(gameState);
         renderUI();
     } catch (err) {
@@ -788,9 +937,22 @@ async function submitOrder() {
     const targetNodeId = document.getElementById('target-location-select').value || '1';
 
     try {
-        const params = new URLSearchParams({ heroId, item: itemName, cost, priority: isPriority, targetNodeId });
-        const res = await fetch(`${API_BASE}/order`, { method: 'POST', body: params });
-        const data = await res.json();
+        await initRuntime();
+        let data;
+        if (runtimeMode === 'cpp') {
+            const params = new URLSearchParams({ heroId, item: itemName, cost, priority: isPriority, targetNodeId });
+            const res = await fetch(`${API_BASE}/order`, { method: 'POST', body: params });
+            data = await res.json();
+        } else if (runtimeMode === 'wasm') {
+            const priorityFlag = (isPriority === true || isPriority === 'true' || isPriority === 1 || isPriority === '1') ? 1 : 0;
+            data = wasmJson(
+                'wasm_order_item',
+                ['number', 'string', 'number', 'number', 'number'],
+                [Number(heroId), String(itemName), Number(cost), priorityFlag, Number(targetNodeId)]
+            );
+        } else {
+            throw new Error('Engine belum siap.');
+        }
 
         if (data.success) {
             playGoldSound();
@@ -807,9 +969,17 @@ async function submitOrder() {
 // Cancel Order from Queue
 window.cancelOrder = async function(orderId) {
     try {
-        const params = new URLSearchParams({ orderId });
-        const res = await fetch(`${API_BASE}/cancel`, { method: 'POST', body: params });
-        const data = await res.json();
+        await initRuntime();
+        let data;
+        if (runtimeMode === 'cpp') {
+            const params = new URLSearchParams({ orderId });
+            const res = await fetch(`${API_BASE}/cancel`, { method: 'POST', body: params });
+            data = await res.json();
+        } else if (runtimeMode === 'wasm') {
+            data = wasmJson('wasm_cancel_order', ['number'], [Number(orderId)]);
+        } else {
+            throw new Error('Engine belum siap.');
+        }
 
         showToast(data.message);
         if (data.success) {
@@ -825,8 +995,16 @@ window.cancelOrder = async function(orderId) {
 async function deliverNext() {
     if (isAnimating) return;
     try {
-        const res = await fetch(`${API_BASE}/deliver`, { method: 'POST' });
-        const data = await res.json();
+        await initRuntime();
+        let data;
+        if (runtimeMode === 'cpp') {
+            const res = await fetch(`${API_BASE}/deliver`, { method: 'POST' });
+            data = await res.json();
+        } else if (runtimeMode === 'wasm') {
+            data = wasmJson('wasm_deliver_next');
+        } else {
+            throw new Error('Engine belum siap.');
+        }
 
         if (data.success) {
             showToast(data.message);
@@ -845,8 +1023,16 @@ async function deliverNext() {
 async function returnToBase() {
     if (isAnimating) return;
     try {
-        const res = await fetch(`${API_BASE}/return`, { method: 'POST' });
-        const data = await res.json();
+        await initRuntime();
+        let data;
+        if (runtimeMode === 'cpp') {
+            const res = await fetch(`${API_BASE}/return`, { method: 'POST' });
+            data = await res.json();
+        } else if (runtimeMode === 'wasm') {
+            data = wasmJson('wasm_return_to_base');
+        } else {
+            throw new Error('Engine belum siap.');
+        }
         showToast(data.message);
         if (data.path && data.path.length > 1) {
             await animateCourierPath(data.path, 2);
@@ -864,8 +1050,16 @@ async function runDijkstraInspection() {
     const target = document.getElementById('inspector-target-select').value;
 
     try {
-        const res = await fetch(`${API_BASE}/dijkstra?start=${start}&target=${target}`);
-        const data = await res.json();
+        await initRuntime();
+        let data;
+        if (runtimeMode === 'cpp') {
+            const res = await fetch(`${API_BASE}/dijkstra?start=${start}&target=${target}`);
+            data = await res.json();
+        } else if (runtimeMode === 'wasm') {
+            data = wasmJson('wasm_dijkstra', ['number', 'number'], [Number(start), Number(target)]);
+        } else {
+            return;
+        }
 
         const resultEl = document.getElementById('inspector-result-text');
         if (data.found) {
@@ -912,8 +1106,16 @@ async function runBfsInspection() {
     const target = document.getElementById('inspector-target-select').value;
 
     try {
-        const res = await fetch(`${API_BASE}/bfs?start=${start}&target=${target}`);
-        const data = await res.json();
+        await initRuntime();
+        let data;
+        if (runtimeMode === 'cpp') {
+            const res = await fetch(`${API_BASE}/bfs?start=${start}&target=${target}`);
+            data = await res.json();
+        } else if (runtimeMode === 'wasm') {
+            data = wasmJson('wasm_bfs', ['number', 'number'], [Number(start), Number(target)]);
+        } else {
+            return;
+        }
 
         const resultEl = document.getElementById('inspector-result-text');
         if (data.found) {
@@ -951,16 +1153,54 @@ async function runBfsInspection() {
     }
 }
 
-// Save & Load Database
+// Save & Load Database (SQLite Lokal atau TiDB Cloud + localStorage)
 async function saveDatabase() {
     try {
-        const res = await fetch(`${API_BASE}/save`, { method: 'POST' });
-        const data = await res.json();
-        if (data.success) {
-            showToast('Pertandingan berhasil disimpan ke SQLite (dota_save.db)!');
-            playGoldSound();
+        await initRuntime();
+        if (runtimeMode === 'cpp') {
+            const res = await fetch(`${API_BASE}/save`, { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                showToast('Pertandingan berhasil disimpan ke SQLite (dota_save.db)!');
+                playGoldSound();
+            } else {
+                showToast('Gagal menyimpan data ke database.');
+            }
+            return;
+        }
+
+        if (runtimeMode !== 'wasm') {
+            showToast('Engine belum siap untuk menyimpan data.');
+            return;
+        }
+
+        const currentState = wasmJson('wasm_get_state_json');
+        const backupPayload = {
+            ...currentState,
+            history: Array.isArray(currentState.history) ? [...currentState.history].reverse() : []
+        };
+        try {
+            localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(backupPayload));
+        } catch (storageErr) {
+            console.warn('Backup localStorage gagal:', storageErr);
+        }
+
+        if (runtimeTidbConfigured) {
+            const res = await fetch(`${API_BASE}/save`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(currentState)
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                showToast('Pertandingan berhasil disimpan ke TiDB Cloud!');
+                playGoldSound();
+            } else {
+                showToast(data.message || 'Gagal menyimpan ke TiDB Cloud (backup lokal tersimpan).');
+            }
         } else {
-            showToast('Gagal menyimpan data ke database.');
+            showToast('Pertandingan disimpan ke browser (localStorage).\nAtur env TiDB Cloud di Vercel untuk cloud database.');
+            playGoldSound();
         }
     } catch (e) {
         showToast('Gagal menyimpan ke database.');
@@ -969,14 +1209,49 @@ async function saveDatabase() {
 
 async function loadDatabase() {
     try {
-        const res = await fetch(`${API_BASE}/load`, { method: 'POST' });
-        const data = await res.json();
-        if (data.success) {
-            showToast('Data pertandingan berhasil dimuat dari SQLite!');
+        await initRuntime();
+        if (runtimeMode === 'cpp') {
+            const res = await fetch(`${API_BASE}/load`, { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                showToast('Data pertandingan berhasil dimuat dari SQLite!');
+                playBattleHorn();
+                await fetchState();
+            } else {
+                showToast('Belum ada data simpanan yang valid di database.');
+            }
+            return;
+        }
+
+        if (runtimeMode !== 'wasm') {
+            showToast('Engine belum siap untuk memuat data.');
+            return;
+        }
+
+        if (runtimeTidbConfigured) {
+            const res = await fetch(`${API_BASE}/load`, { method: 'POST' });
+            const data = await res.json();
+            if (res.ok && data.success && data.state) {
+                hydrateWasmFromState(data.state);
+                showToast('Data pertandingan berhasil dimuat dari TiDB Cloud!');
+                playBattleHorn();
+                await fetchState();
+                return;
+            }
+            if (res.ok && data && !data.success) {
+                showToast(data.message || 'Belum ada data simpanan di TiDB Cloud.');
+                return;
+            }
+        }
+
+        const rawBackup = localStorage.getItem(LOCAL_BACKUP_KEY);
+        if (rawBackup) {
+            hydrateWasmFromState(JSON.parse(rawBackup));
+            showToast('Data pertandingan dimuat dari browser (localStorage).');
             playBattleHorn();
             await fetchState();
         } else {
-            showToast('Belum ada data simpanan yang valid di database.');
+            showToast('Belum ada data simpanan. Hubungkan TiDB Cloud atau klik Simpan terlebih dahulu.');
         }
     } catch (e) {
         showToast('Gagal memuat database.');
@@ -984,10 +1259,12 @@ async function loadDatabase() {
 }
 
 // Setup Event Listeners
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     renderItemShopGrid();
-    fetchState();
-    setInterval(fetchState, 3000); // Poll every 3 seconds
+    await fetchState();
+    if (runtimeMode === 'cpp') {
+        setInterval(fetchState, 3000); // Poll native C++ server every 3 seconds
+    }
 
     document.getElementById('btn-submit-order').onclick = submitOrder;
     document.getElementById('btn-deliver-next').onclick = deliverNext;
@@ -999,7 +1276,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('btn-tick-time').onclick = async () => {
         try {
-            await fetch(`${API_BASE}/tick`, { method: 'POST' });
+            await initRuntime();
+            if (runtimeMode === 'cpp') {
+                await fetch(`${API_BASE}/tick`, { method: 'POST' });
+            } else if (runtimeMode === 'wasm') {
+                wasmJson('wasm_tick', ['number'], [30]);
+            }
             await fetchState();
         } catch (e) {
             showToast('Gagal memajukan waktu.');

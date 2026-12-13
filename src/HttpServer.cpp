@@ -191,7 +191,10 @@ void DotaHttpServer::handleClient(SOCKET clientSocket) {
     // ==========================================
     // ROUTING REST API
     // ==========================================
-    if (path == "/api/state") {
+    if (path == "/api/health") {
+        sendResponse(clientSocket, "200 OK", "application/json", "{\"ok\": true, \"runtime\": \"cpp-sqlite\"}");
+    }
+    else if (path == "/api/state") {
         std::lock_guard<std::mutex> lock(stateMutex);
         sendResponse(clientSocket, "200 OK", "application/json", engine.getStateAsJson());
     }
@@ -328,6 +331,16 @@ void DotaHttpServer::handleClient(SOCKET clientSocket) {
             else if (ext == ".jpg" || ext == ".jpeg") mime = "image/jpeg";
             else if (ext == ".webp") mime = "image/webp";
             else if (ext == ".svg") mime = "image/svg+xml";
+        }
+        sendFile(clientSocket, path.substr(1), mime);
+    }
+    else if (path.rfind("/wasm/", 0) == 0 && path.find("..") == std::string::npos) {
+        std::string mime = "application/octet-stream";
+        size_t dot = path.find_last_of('.');
+        if (dot != std::string::npos) {
+            std::string ext = path.substr(dot);
+            if (ext == ".js") mime = "application/javascript";
+            else if (ext == ".wasm") mime = "application/wasm";
         }
         sendFile(clientSocket, path.substr(1), mime);
     }

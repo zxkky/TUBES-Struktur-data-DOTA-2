@@ -319,7 +319,9 @@ std::string DotaEngine::getStateAsJson() {
     std::stringstream json;
     json << "{\n";
     json << "  \"matchTime\": \"" << escapeJson(getFormattedTime()) << "\",\n";
+    json << "  \"matchTimeSec\": " << matchTimeSec << ",\n";
     json << "  \"totalDeliveries\": " << totalDeliveries << ",\n";
+    json << "  \"nextOrderId\": " << nextOrderId << ",\n";
 
     // Kurir
     json << "  \"courier\": {\n";
@@ -422,6 +424,84 @@ std::string DotaEngine::getStateAsJson() {
 
     json << "}";
     return json.str();
+}
+
+void DotaEngine::resetMatchState() {
+    clearCourierQueue(deliveryQueue);
+    matchTimeSec = 180;
+    totalDeliveries = 0;
+    nextOrderId = 501;
+    historyCount = 0;
+    courier.name = "Radiant Donkey Courier";
+    courier.currentNodeId = 1;
+    courier.state = COURIER_IDLE_AT_BASE;
+    courier.hasItem = false;
+    courier.speed = 380;
+    setupHeroes();
+}
+
+void DotaEngine::setMatchMeta(int matchTimeSecVal, int totalDeliveriesVal, int nextOrderIdVal, int courierNodeId, int courierStateVal, int courierSpeedVal) {
+    matchTimeSec = (matchTimeSecVal >= 0) ? matchTimeSecVal : 180;
+    totalDeliveries = (totalDeliveriesVal >= 0) ? totalDeliveriesVal : 0;
+    nextOrderId = (nextOrderIdVal > 0) ? nextOrderIdVal : 501;
+    courier.currentNodeId = (findVertex(mapGraph, courierNodeId) != nullptr) ? courierNodeId : 1;
+    if (courierStateVal >= COURIER_IDLE_AT_BASE && courierStateVal <= COURIER_IDLE_AT_FIELD) {
+        courier.state = static_cast<CourierState>(courierStateVal);
+    } else {
+        courier.state = (courier.currentNodeId == 1) ? COURIER_IDLE_AT_BASE : COURIER_IDLE_AT_FIELD;
+    }
+    courier.speed = (courierSpeedVal > 0) ? courierSpeedVal : 380;
+    courier.hasItem = false;
+}
+
+void DotaEngine::setHeroState(int heroId, int gold, int itemsReceived, int locationNodeId) {
+    Hero* h = findHero(heroId);
+    if (h == nullptr) return;
+    h->gold = (gold >= 0) ? gold : 0;
+    h->itemsReceived = (itemsReceived >= 0) ? itemsReceived : 0;
+    if (locationNodeId > 0 && findVertex(mapGraph, locationNodeId) != nullptr) {
+        h->locationNodeId = locationNodeId;
+    }
+}
+
+void DotaEngine::appendSavedOrder(int orderId, int heroId, const std::string& heroName, const std::string& itemName, int itemCost, bool isPriority, int targetNodeId, const std::string& timestamp) {
+    DeliveryOrder ord;
+    ord.orderId = orderId;
+    ord.heroId = heroId;
+    ord.heroName = heroName;
+    ord.itemName = itemName;
+    ord.itemCost = (itemCost >= 0) ? itemCost : 0;
+    ord.isPriority = isPriority;
+    Hero* h = findHero(heroId);
+    if (targetNodeId > 0 && findVertex(mapGraph, targetNodeId) != nullptr) {
+        ord.heroLocationNodeId = targetNodeId;
+    } else {
+        ord.heroLocationNodeId = (h != nullptr) ? h->locationNodeId : 1;
+    }
+    ord.timestamp = timestamp.empty() ? getFormattedTime() : timestamp;
+    if (orderId >= nextOrderId) {
+        nextOrderId = orderId + 1;
+    }
+    if (ord.isPriority) {
+        enqueuePriorityDelivery(deliveryQueue, ord);
+    } else {
+        enqueueDelivery(deliveryQueue, ord);
+    }
+}
+
+void DotaEngine::appendSavedHistory(int orderId, const std::string& heroName, const std::string& itemName, int itemCost, const std::string& deliveredAt, const std::string& routeString, int totalDistance) {
+    if (historyCount >= 100) return;
+    DeliveryHistoryItem& item = history[historyCount++];
+    item.orderId = orderId;
+    item.heroName = heroName;
+    item.itemName = itemName;
+    item.itemCost = itemCost;
+    item.deliveredAt = deliveredAt;
+    item.routeString = routeString;
+    item.totalDistance = totalDistance;
+    if (orderId >= nextOrderId) {
+        nextOrderId = orderId + 1;
+    }
 }
 
 std::string DotaEngine::getDijkstraRouteAsJson(int startId, int targetId) {

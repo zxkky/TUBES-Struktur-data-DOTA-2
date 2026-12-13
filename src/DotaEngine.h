@@ -93,6 +93,13 @@ public:
     std::string getDijkstraRouteAsJson(int startId, int targetId);
     std::string getBfsRouteAsJson(int startId, int targetId);
 
+    // Helper Import State (untuk pemuatan state dari Cloud DB / WASM)
+    void resetMatchState();
+    void setMatchMeta(int matchTimeSecVal, int totalDeliveriesVal, int nextOrderIdVal, int courierNodeId, int courierStateVal, int courierSpeedVal);
+    void setHeroState(int heroId, int gold, int itemsReceived, int locationNodeId);
+    void appendSavedOrder(int orderId, int heroId, const std::string& heroName, const std::string& itemName, int itemCost, bool isPriority, int targetNodeId, const std::string& timestamp);
+    void appendSavedHistory(int orderId, const std::string& heroName, const std::string& itemName, int itemCost, const std::string& deliveredAt, const std::string& routeString, int totalDistance);
+
     // Update Waktu Pertandingan
     void tickSecond(int seconds = 30);
     std::string getFormattedTime() const;
