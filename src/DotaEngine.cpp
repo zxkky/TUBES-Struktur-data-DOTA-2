@@ -39,19 +39,27 @@ void DotaEngine::setupDotaMap() {
     addMapVertex(mapGraph, 9, "Dire Mid T1", "Tower", 760, 260);
     addMapVertex(mapGraph, 10, "Dire Fountain", "Base", 880, 120);
 
-    // Jalur Penerbangan Kurir (Edges dengan Bobot Jarak dalam Meter)
-    addFlightPath(mapGraph, 1, 2, 450);   // Fountain <-> Mid T3 (450m)
-    addFlightPath(mapGraph, 1, 6, 850);   // Fountain <-> Top Lane & Secret Shop (850m)
-    addFlightPath(mapGraph, 1, 7, 950);   // Fountain <-> Bot Lane Safelane (950m)
-    addFlightPath(mapGraph, 2, 3, 500);   // Mid T3 <-> Mid T2 (500m)
-    addFlightPath(mapGraph, 3, 4, 520);   // Mid T2 <-> Mid T1 (520m)
-    addFlightPath(mapGraph, 3, 7, 600);   // Mid T2 <-> Bot Lane (600m)
-    addFlightPath(mapGraph, 4, 5, 400);   // Mid T1 <-> River Mid (400m)
-    addFlightPath(mapGraph, 6, 5, 650);   // Top Lane <-> River Mid (650m)
+    // Jalur Penerbangan Kurir (Edges dengan Bobot Jarak dalam Meter - Seimbang)
+    // Jalur Utama Mid (total 1900m dari masing-masing Fountain ke River Mid)
+    addFlightPath(mapGraph, 1, 2, 500);   // Radiant Fountain <-> Radiant Mid T3 (500m)
+    addFlightPath(mapGraph, 2, 3, 480);   // Radiant Mid T3 <-> Radiant Mid T2 (480m)
+    addFlightPath(mapGraph, 3, 4, 470);   // Radiant Mid T2 <-> Radiant Mid T1 (470m)
+    addFlightPath(mapGraph, 4, 5, 450);   // Radiant Mid T1 <-> River Mid (450m)
+    addFlightPath(mapGraph, 5, 9, 450);   // River Mid <-> Dire Mid T1 (450m)
+    addFlightPath(mapGraph, 9, 10, 1450); // Dire Mid T1 <-> Dire Fountain (1450m)
+
+    // Jalur Atas (Top Lane & Secret Shop)
+    addFlightPath(mapGraph, 6, 2, 800);   // Top Lane & Secret Shop <-> Radiant Mid T3 (800m)
+    addFlightPath(mapGraph, 6, 4, 750);   // Top Lane & Secret Shop <-> Radiant Mid T1 (750m)
+
+    // Jalur Bawah (Bot Lane / Safelane)
+    addFlightPath(mapGraph, 7, 1, 1000);  // Bot Lane (Safelane) <-> Radiant Fountain (1000m)
+    addFlightPath(mapGraph, 7, 3, 700);   // Bot Lane (Safelane) <-> Radiant Mid T2 (700m)
+    addFlightPath(mapGraph, 7, 8, 750);   // Bot Lane (Safelane) <-> Roshan Pit (750m)
+
+    // Area Roshan Pit
     addFlightPath(mapGraph, 5, 8, 550);   // River Mid <-> Roshan Pit (550m)
-    addFlightPath(mapGraph, 5, 9, 500);   // River Mid <-> Dire Mid T1 (500m)
-    addFlightPath(mapGraph, 8, 9, 420);   // Roshan <-> Dire Mid T1 (420m)
-    addFlightPath(mapGraph, 9, 10, 750);  // Dire Mid T1 <-> Dire Fountain (750m)
+    addFlightPath(mapGraph, 9, 8, 450);   // Dire Mid T1 <-> Roshan Pit (450m)
 }
 
 void DotaEngine::setupHeroes() {

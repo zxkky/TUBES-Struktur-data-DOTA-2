@@ -16,7 +16,7 @@ const NODE_LAYOUT = {
     3:  { x: 318, y: 560, dx: 0,   dy: 30,  anchor: 'middle' },  // Radiant Mid T2
     4:  { x: 392, y: 515, dx: -18, dy: -16, anchor: 'end'    },  // Radiant Mid T1
     5:  { x: 480, y: 492, dx: 0,   dy: 36,  anchor: 'middle' },  // River Mid
-    6:  { x: 196, y: 352, dx: 20,  dy: -16, anchor: 'start'  },  // Top Lane & Secret Shop
+    6:  { x: 112, y: 185, dx: 20,  dy: 4,   anchor: 'start'  },  // Top Lane & Secret Shop
     7:  { x: 600, y: 790, dx: 0,   dy: 32,  anchor: 'middle' },  // Bot Lane (Safelane)
     8:  { x: 668, y: 552, dx: 0,   dy: 32,  anchor: 'middle' },  // Roshan Pit
     9:  { x: 585, y: 452, dx: 0,   dy: -24, anchor: 'middle' },  // Dire Mid T1
