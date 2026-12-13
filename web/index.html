@@ -4,11 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DOTA 2 - Courier Delivery Simulator</title>
-    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-    <!-- Tailwind CSS CDN -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=JetBrains+Mono:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -17,26 +15,19 @@
                 extend: {
                     colors: {
                         dota: {
-                            bg: '#080b11',
-                            surface: '#101622',
-                            card: '#161e2e',
-                            border: '#243046',
-                            gold: '#f59e0b',
-                            'gold-light': '#fbbf24',
-                            radiant: '#10b981',
-                            dire: '#ef4444',
-                            river: '#0ea5e9',
-                            roshan: '#a855f7'
+                            bg: '#06080d',
+                            surface: '#0c111b',
+                            card: '#121927',
+                            border: '#243047',
+                            gold: '#e8b04a',
+                            radiant: '#3fb87f',
+                            dire: '#e5484d'
                         }
                     },
                     fontFamily: {
                         heading: ['Cinzel', 'serif'],
-                        sans: ['Rajdhani', 'sans-serif'],  
-                    },
-                    boxShadow: {
-                        'gold-glow': '0 0 25px rgba(245, 158, 11, 0.25)',
-                        'cyan-glow': '0 0 20px rgba(14, 165, 233, 0.25)',
-                        'green-glow': '0 0 20px rgba(16, 185, 129, 0.25)',
+                        sans: ['Rajdhani', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
                     }
                 }
             }
@@ -46,329 +37,300 @@
 </head>
 <body class="bg-dota-bg text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-amber-500 selection:text-slate-950">
 
-    <!-- Top Navigation Bar -->
-    <header class="sticky top-0 z-50 backdrop-blur-xl bg-dota-surface/85 border-b border-dota-border shadow-2xl">
-        <div class="max-w-[1720px] mx-auto px-4 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
-            
-            <!-- Brand & Title -->
-            <div class="flex items-center gap-3.5">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500/20 via-red-500/20 to-transparent border border-amber-500/30 flex items-center justify-center text-2xl shadow-gold-glow animate-pulse">
-                    ⚔️
-                </div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="font-heading font-black text-xl lg:text-2xl tracking-wider bg-gradient-to-r from-amber-300 via-amber-400 to-amber-600 bg-clip-text text-transparent drop-shadow">
-                            DOTA 2
-                        </h1>
-                        <span class="text-xs px-2 py-0.5 rounded-full font-bold uppercase tracking-widest bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                            Courier Simulator
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-400 tracking-wide">
-                        Simulasi Struktur Data: <span class="text-emerald-400 font-semibold">Queue (Antrean)</span> & <span class="text-cyan-400 font-semibold">Weighted Graph (Peta Berbobot)</span> via <span class="text-amber-400 font-semibold">Algoritma Dijkstra</span>
-                    </p>
+<!-- Sprite ikon -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v10M9 9.5c0-1 1.3-1.7 3-1.7s3 .7 3 1.7-1.3 1.5-3 2-3 1-3 2.2 1.3 1.8 3 1.8 3-.8 3-1.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 19H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h3l2.5 11h10l2-8H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="10" cy="19.5" r="1.5" fill="currentColor"/><circle cx="17" cy="19.5" r="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h12l4 4v14H5zM8 3v6h8V3M8 21v-7h8v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h8M8 12h8M8 16h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3c2 .7 3.2 2.5 3.5 5.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-bird" viewBox="0 0 24 24"><path d="M2 11c4 0 6-2 8-5 1 2 2 3 4 3l6-3-3 6c-1 4-4 7-9 7-3 0-6-2-6-8z" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<!-- Tactical HUD Header -->
+<header class="sticky top-0 z-50 backdrop-blur-xl bg-dota-surface/90 border-b border-dota-border hud-header">
+    <div class="max-w-[1720px] mx-auto px-4 lg:px-7 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3.5">
+            <div class="brand-mark">
+                <svg viewBox="0 0 24 24" class="w-6 h-6"><path d="M12 2l2.4 6.6L21 9l-5 4.5L17.5 21 12 17.3 6.5 21 8 13.5 3 9l6.6-.4z" fill="currentColor"/></svg>
+            </div>
+            <div>
+                <h1 class="font-heading font-extrabold text-lg lg:text-2xl tracking-[0.14em] text-gold-gradient leading-none">
+                    DOTA 2 <span class="font-sans text-xs lg:text-sm tracking-[0.28em] text-slate-400 font-semibold ml-1">COURIER</span>
+                </h1>
+                <p class="text-[11px] text-slate-400 tracking-wide mt-1 flex items-center gap-1.5">
+                    <span class="text-emerald-400 font-semibold">Queue</span>
+                    <span class="text-slate-600">&bull;</span>
+                    <span class="text-sky-400 font-semibold">Weighted Graph</span>
+                    <span class="text-slate-600">&bull;</span>
+                    <span class="text-amber-400 font-semibold">Dijkstra &amp; BFS</span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Telemetry & Utility -->
+        <div class="flex items-center flex-wrap gap-2">
+            <div class="stat-chip">
+                <span class="stat-label">Waktu Match</span>
+                <span class="stat-value" id="match-timer">03:00</span>
+            </div>
+            <div class="stat-chip">
+                <span class="stat-label">Pengiriman</span>
+                <span class="stat-value text-amber-400" id="total-deliveries">0</span>
+            </div>
+            <div class="stat-chip min-w-[205px] !items-start">
+                <span class="stat-label">Status Kurir</span>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span class="relative flex h-2.5 w-2.5 shrink-0">
+                        <span id="courier-status-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span id="courier-status-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+                    </span>
+                    <span class="font-bold text-sm text-emerald-400 leading-tight" id="courier-status">Idle di Base</span>
                 </div>
             </div>
 
-            <!-- Header Status Metrics -->
-            <div class="flex items-center flex-wrap gap-2.5 sm:gap-4">
-                <div class="bg-slate-950/70 border border-dota-border px-4 py-2 rounded-xl flex flex-col items-center shadow-inner">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Waktu Pertandingan</span>
-                    <span class="font-bold text-lg text-slate-200 tracking-wider" id="match-timer">03:00</span>
-                </div>
+            <div class="h-8 w-px bg-dota-border mx-1 hidden sm:block"></div>
 
-                <div class="bg-slate-950/70 border border-dota-border px-4 py-2 rounded-xl flex flex-col items-center shadow-inner">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Pengiriman</span>
-                    <span class="font-bold text-lg text-amber-400 tracking-wider" id="total-deliveries">0</span>
-                </div>
-
-                <div class="bg-slate-950/70 border border-dota-border px-4 py-2 rounded-xl flex flex-col items-center shadow-inner min-w-[150px]">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Status Kurir</span>
-                    <div class="flex items-center gap-2 mt-0.5">
-                        <span class="relative flex h-2.5 w-2.5">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                        </span>
-                        <span class="font-bold text-sm text-emerald-400" id="courier-status">Idle di Base</span>
-                    </div>
-                </div>
-
-                <button class="sound-btn w-10 h-10 rounded-xl bg-slate-900 border border-dota-border hover:border-amber-500/50 hover:bg-slate-800 text-lg flex items-center justify-center transition-all active:scale-90 shadow-md" id="btn-toggle-sound" title="Toggle Audio FX">
-                    🔊
+            <div class="flex items-center gap-1.5">
+                <button id="btn-save-db" class="btn btn-ghost !py-2 !px-3 !text-xs" title="Simpan ke SQLite">
+                    <svg class="ic w-3.5 h-3.5 text-amber-400"><use href="#i-save"/></svg>
+                    <span class="hidden sm:inline">Simpan</span>
+                </button>
+                <button id="btn-load-db" class="btn btn-ghost !py-2 !px-3 !text-xs" title="Muat dari SQLite">
+                    <svg class="ic w-3.5 h-3.5 text-sky-400"><use href="#i-folder"/></svg>
+                    <span class="hidden sm:inline">Muat</span>
+                </button>
+                <button class="icon-btn" id="btn-toggle-sound" title="Audio FX">
+                    <svg class="ic w-5 h-5"><use id="sound-icon-use" href="#i-sound"/></svg>
                 </button>
             </div>
         </div>
-    </header>
+    </div>
+</header>
 
-    <!-- Main Container -->
-    <main class="max-w-[1720px] w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
-        
-        <!-- ============================================== -->
-        <!-- KOLOM KIRI: Minimap SVG & Dijkstra Inspector -->
-        <!-- ============================================== -->
-        <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
-            
-            <div class="bg-dota-surface/90 border border-dota-border rounded-2xl shadow-2xl overflow-hidden backdrop-blur-sm flex flex-col flex-1">
-                
-                <!-- Map Top Toolbar -->
-                <div class="px-5 py-3.5 bg-slate-950/50 border-b border-dota-border flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-2.5">
-                        <span class="text-amber-400 text-lg">🗺️</span>
-                        <h2 class="font-heading font-bold text-base tracking-wide text-slate-200">
-                            Peta DOTA 2 (Weighted Graph & Koridor Bobot Jarak)
-                        </h2>
-                    </div>
+<main class="max-w-[1720px] w-full mx-auto p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 items-start">
 
-                    <!-- Map Legend Badges -->
-                    <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
-                            <span class="w-2 h-2 rounded-full bg-amber-400 shadow-sm shadow-amber-400"></span> Bobot Jarak (m)
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Radiant
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                            <span class="w-2 h-2 rounded-full bg-amber-500"></span> Tower
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20">
-                            <span class="w-2 h-2 rounded-full bg-sky-500"></span> River
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                            <span class="w-2 h-2 rounded-full bg-purple-500"></span> Roshan
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/10 text-red-400 border border-red-500/20">
-                            <span class="w-2 h-2 rounded-full bg-red-500"></span> Dire
-                        </span>
-                    </div>
-                </div>
-
-                <!-- SVG Canvas Container -->
-                <div class="relative bg-gradient-to-br from-[#070a10] via-[#0b1019] to-[#080d14] p-2 flex items-center justify-center overflow-hidden">
-                    
-                    <!-- Ambient Grid Texture -->
-                    <div class="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:24px_24px] opacity-40 pointer-events-none"></div>
-
-                    <!-- SVG Map Element -->
-                    <svg id="dota-map" viewBox="0 0 900 900" class="w-full h-auto max-h-[80vh] aspect-square drop-shadow-2xl relative z-10">
-                        <defs>
-
-                            <!-- Glow filter -->
-                            <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-                                <feGaussianBlur stdDeviation="6" result="blur" />
-                                <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                            </filter>
-                        </defs>
-
-                        <!-- Minimap DOTA 2 asli (web/Image) -->
-                        <image id="map-bg" href="Image/900px-Gamemap_6.82_minimap_dota2_gameasset.png" x="0" y="0" width="900" height="900" preserveAspectRatio="xMidYMid slice" />
-                        <!-- Lapisan gelap tipis supaya garis & label tetap terbaca -->
-                        <rect x="0" y="0" width="900" height="900" fill="#05080d" opacity="0.28" pointer-events="none" />
-
-                        <!-- Edges (Jalur Penerbangan Kurir) -->
-                        <g id="map-edges"></g>
-
-                        <!-- Bobot Jarak Jalur (Distance Labels) -->
-                        <g id="map-edge-weights"></g>
-
-                        <!-- Highlighted Active Path (Dijkstra/BFS) -->
-                        <g id="active-path-layer"></g>
-
-                        <!-- Vertices / Nodes -->
-                        <g id="map-nodes"></g>
-
-                        <!-- Heroes Markers Layer -->
-                        <g id="heroes-layer"></g>
-
-                        <!-- Animated Flying Courier -->
-                        <g id="courier-layer">
-                            <circle id="courier-marker" cx="62" cy="812" r="18" fill="#f59e0b" stroke="#ffffff" stroke-width="3" filter="url(#glow)"/>
-                            <text id="courier-icon" x="62" y="817" text-anchor="middle" font-size="15" fill="#111827">🕊️</text>
-                        </g>
-                    </svg>
-
-                    <!-- Overlay Map Helper Tip -->
-                    <div class="absolute bottom-3 left-4 pointer-events-none z-20 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-950/85 border border-slate-800/80 backdrop-blur-md text-[11px] text-slate-300">
-                        <span class="text-amber-400 font-bold">💡 Tips:</span> Klik langsung lingkaran titik di peta untuk menentukan tujuan pengiriman kurir!
-                    </div>
-                </div>
-
-                <!-- Dijkstra & BFS Route Inspector Panel -->
-                <div class="p-4 bg-slate-950/80 border-t border-dota-border flex flex-col gap-3">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex items-center gap-2">
-                            <span class="text-amber-400 font-bold text-sm tracking-wider uppercase font-heading flex items-center gap-1.5">
-                                <span>🧭</span> Dijkstra Shortest Path Inspector:
-                            </span>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2.5">
-                            <div class="flex items-center gap-1.5 text-xs text-slate-300">
-                                <span>Dari:</span>
-                                <select id="inspector-start-select" class="bg-dota-surface border border-dota-border rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"></select>
-                            </div>
-                            <div class="flex items-center gap-1.5 text-xs text-slate-300">
-                                <span>Ke:</span>
-                                <select id="inspector-target-select" class="bg-dota-surface border border-dota-border rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"></select>
-                            </div>
-                            <button id="btn-run-dijkstra" class="px-3.5 py-1.5 rounded-lg font-bold text-xs bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-slate-950 transition-all active:scale-95 shadow font-heading tracking-wide">
-                                ⚡ Cari Dijkstra
-                            </button>
-                            <button id="btn-run-bfs" class="px-3 py-1.5 rounded-lg font-bold text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all active:scale-95">
-                                🔍 Bandingkan BFS
-                            </button>
-                        </div>
-                    </div>
-                    <div id="inspector-result-text" class="text-xs px-3.5 py-2.5 rounded-lg bg-slate-900/90 border-l-4 border-amber-500 text-slate-300 font-mono leading-relaxed">
-                        Pilih titik awal dan tujuan untuk menguji pencarian rute terpendek berdasarkan bobot jarak meter (Algoritma Dijkstra) serta membandingkannya dengan BFS.
-                    </div>
-                </div>
-
-            </div>
-        </section>
-
-        <!-- ============================================== -->
-        <!-- KOLOM KANAN: Formulir, Kontrol, Queue & Histori -->
-        <!-- ============================================== -->
-        <section class="lg:col-span-5 xl:col-span-4 flex flex-col gap-5">
-            
-            <!-- 1. Card: Pemesanan Item (Enqueue) dengan Hero Selection Card Grid -->
-            <div class="bg-dota-surface/90 border border-dota-border rounded-2xl p-5 shadow-xl backdrop-blur-sm relative overflow-hidden">
-                <div class="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full blur-3xl pointer-events-none"></div>
-
-                <div class="flex items-center justify-between mb-3.5">
-                    <h2 class="font-heading font-bold text-base text-amber-400 tracking-wide flex items-center gap-2">
-                        <span>🛒</span> Pesan Item Baru
-                    </h2>
-                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase tracking-widest">
-                        Enqueue
-                    </span>
-                </div>
-
-                <div class="space-y-4">
-                    <!-- Hero Selection Visual Cards -->
-                    <div>
-                        <div class="flex items-center justify-between mb-2">
-                            <label class="block text-xs font-bold text-slate-300 tracking-wider">
-                                👥 Pilih Hero Pemesan:
-                            </label>
-                            <span class="text-[10px] text-amber-400 font-semibold">(Pilih salah satu)</span>
-                        </div>
-
-                        <!-- Interactive Hero Grid -->
-                        <div id="hero-cards-grid" class="space-y-2 max-h-[260px] overflow-y-auto pr-1">
-                            <!-- Populated dynamically by app.js -->
-                        </div>
-                        <select id="hero-select" class="hidden"></select>
-                    </div>
-
-                    <!-- Pilih Item -->
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Pilih Item DOTA 2:</label>
-                        <select id="item-select" class="w-full bg-slate-950/80 border border-dota-border rounded-xl px-3.5 py-2.5 text-sm text-slate-200 font-medium focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all">
-                            <option value="Bottle|675|true">Bottle (675g) ⚡ PRIORITAS DARURAT</option>
-                            <option value="Healing Salve|100|true">Healing Salve (100g) ⚡ PRIORITAS DARURAT</option>
-                            <option value="Observer Ward|0|true">Observer Ward (Gratis) ⚡ PRIORITAS</option>
-                            <option value="Power Treads|1400|false">Power Treads (1400g)</option>
-                            <option value="Blink Dagger|2250|false">Blink Dagger (2250g)</option>
-                            <option value="Black King Bar|4050|false">Black King Bar (4050g)</option>
-                            <option value="Aghanim Scepter|4200|false">Aghanim's Scepter (4200g)</option>
-                            <option value="Divine Rapier|5600|false">Divine Rapier (5600g)</option>
-                        </select>
-                    </div>
-
-                    <!-- Pilih Lokasi Pengiriman (Titik Tujuan) -->
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label class="block text-xs font-semibold text-amber-300">📍 Titik Tujuan Pengiriman Kurir:</label>
-                            <span class="text-[10px] text-slate-400">(Bisa dipilih bebas di peta)</span>
-                        </div>
-                        <select id="target-location-select" class="w-full bg-slate-950/80 border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-sm text-amber-200 font-semibold focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition-all shadow-inner"></select>
-                    </div>
-
-                    <button id="btn-submit-order" class="w-full mt-2 py-3 px-4 rounded-xl font-heading font-bold text-sm tracking-wider uppercase bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-400 text-slate-950 shadow-lg shadow-amber-500/20 transition-all active:scale-[0.98]">
-                        + Tambahkan ke Antrean Kurir
-                    </button>
-                </div>
-            </div>
-
-            <!-- 2. Card: Kontrol Kurir -->
-            <div class="bg-dota-surface/90 border border-dota-border rounded-2xl p-5 shadow-xl backdrop-blur-sm">
-                <div class="flex items-center justify-between mb-3.5">
-                    <h2 class="font-heading font-bold text-base text-slate-200 tracking-wide flex items-center gap-2">
-                        <span>🕹️</span> Kontrol Pengiriman Kurir
-                    </h2>
-                </div>
-
-                <div class="space-y-2.5">
-                    <button id="btn-deliver-next" class="w-full py-3 px-4 rounded-xl font-heading font-bold text-sm tracking-wider uppercase bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-500/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
-                        <span>🚀</span> Terbangkan Kurir (Proses Dijkstra Deliver)
-                    </button>
-
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <button id="btn-return-base" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all active:scale-95 flex items-center justify-center gap-1.5">
-                            <span>🏠</span> Return to Base
-                        </button>
-                        <button id="btn-tick-time" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all active:scale-95 flex items-center justify-center gap-1.5">
-                            <span>⏰</span> +30 Detik (+Gold)
-                        </button>
-                    </div>
-
-                    <div class="pt-2 border-t border-slate-800/80 flex items-center justify-end gap-2">
-                        <button id="btn-save-db" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white bg-slate-950 border border-slate-800 hover:border-slate-700 transition-all">
-                            💾 Simpan DB
-                        </button>
-                        <button id="btn-load-db" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white bg-slate-950 border border-slate-800 hover:border-slate-700 transition-all">
-                            📂 Muat DB
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 3. Card: Antrean Pengiriman (Queue ADT) -->
-            <div class="bg-dota-surface/90 border border-dota-border rounded-2xl p-5 shadow-xl backdrop-blur-sm flex flex-col">
-                <div class="flex items-center justify-between mb-3.5">
-                    <h2 class="font-heading font-bold text-base text-slate-200 tracking-wide flex items-center gap-2">
-                        <span>📋</span> Antrean Kurir (<span id="queue-count" class="text-amber-400">0</span>)
-                    </h2>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-400 border border-sky-500/20 uppercase tracking-widest">
-                        FIFO Queue
-                    </span>
-                </div>
-
-                <div id="queue-container" class="space-y-2.5 max-h-[220px] overflow-y-auto pr-1">
-                    <!-- Generated dynamically by app.js -->
-                </div>
-            </div>
-
-            <!-- 4. Card: Riwayat Pengiriman -->
-            <div class="bg-dota-surface/90 border border-dota-border rounded-2xl p-5 shadow-xl backdrop-blur-sm">
-                <h2 class="font-heading font-bold text-base text-slate-200 tracking-wide mb-3 flex items-center gap-2">
-                    <span>📜</span> Riwayat Pengiriman Selesai
+    <!-- KIRI: Peta & Route Inspector -->
+    <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+        <div class="panel flex flex-col overflow-hidden">
+            <div class="panel-head">
+                <h2 class="panel-title">
+                    <svg class="ic w-4 h-4 text-gold"><use href="#i-map"/></svg>
+                    Peta Pengiriman
                 </h2>
-                
-                <div class="overflow-x-auto max-h-[170px] overflow-y-auto pr-1">
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-300">
+                    <span class="legend"><i style="background:#3fb87f"></i>Radiant</span>
+                    <span class="legend"><i style="background:#f59e0b"></i>Tower</span>
+                    <span class="legend"><i style="background:#0ea5e9"></i>River</span>
+                    <span class="legend"><i style="background:#8b5cf6"></i>Secret Shop</span>
+                    <span class="legend"><i style="background:#ec4899"></i>Roshan</span>
+                    <span class="legend"><i style="background:#e5484d"></i>Dire</span>
+                </div>
+            </div>
+
+            <div class="relative bg-[#05070b] flex items-center justify-center overflow-hidden map-stage">
+                <svg id="dota-map" viewBox="0 0 900 900" class="w-full h-auto max-h-[70vh] aspect-square relative z-10">
+                    <defs>
+                        <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+                            <feGaussianBlur stdDeviation="5" result="blur"/>
+                            <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+                        </filter>
+                        <radialGradient id="vignette" cx="50%" cy="50%" r="70%">
+                            <stop offset="58%" stop-color="#000" stop-opacity="0"/>
+                            <stop offset="100%" stop-color="#000" stop-opacity=".62"/>
+                        </radialGradient>
+                    </defs>
+                    <image id="map-bg" href="Image/900px-Gamemap_6.82_minimap_dota2_gameasset.png" x="0" y="0" width="900" height="900" preserveAspectRatio="xMidYMid slice"/>
+                    <rect width="900" height="900" fill="#05080d" opacity="0.30" pointer-events="none"/>
+                    <rect width="900" height="900" fill="url(#vignette)" pointer-events="none"/>
+                    <g id="map-edges"></g>
+                    <g id="map-edge-weights"></g>
+                    <g id="active-path-layer"></g>
+                    <g id="map-nodes"></g>
+                    <g id="heroes-layer"></g>
+                    <g id="courier-layer">
+                        <g id="courier-g" style="transform:translate(62px,812px)">
+                            <circle r="27" fill="none" stroke="#e8b04a" stroke-width="1.5" opacity="0.55" class="courier-radar"/>
+                            <circle r="19" fill="#e8b04a" stroke="#fff" stroke-width="2.5" filter="url(#glow)"/>
+                            <svg x="-11" y="-11" width="22" height="22" viewBox="0 0 24 24" style="color:#1a1204"><use href="#i-bird"/></svg>
+                        </g>
+                    </g>
+                </svg>
+
+                <div class="absolute bottom-3 left-3 z-20 pointer-events-none px-3 py-1.5 rounded-lg bg-black/75 border border-white/10 text-[11px] text-slate-300 backdrop-blur flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                    Klik titik di peta untuk memilih tujuan kurir &amp; inspeksi rute
+                </div>
+            </div>
+
+            <!-- Route Inspector -->
+            <div class="p-4 bg-black/35 border-t border-dota-border flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <span class="panel-title">
+                        <svg class="ic w-4 h-4 text-gold"><use href="#i-route"/></svg>
+                        Route Inspector
+                    </span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="flex items-center gap-1.5 text-xs text-slate-400">
+                            Dari
+                            <select id="inspector-start-select" class="field !py-1.5 !text-xs"></select>
+                        </label>
+                        <label class="flex items-center gap-1.5 text-xs text-slate-400">
+                            Ke
+                            <select id="inspector-target-select" class="field !py-1.5 !text-xs"></select>
+                        </label>
+                        <button id="btn-run-dijkstra" class="btn btn-gold !py-1.5 !px-3 !text-xs">
+                            <svg class="ic w-3.5 h-3.5"><use href="#i-bolt"/></svg> Dijkstra
+                        </button>
+                        <button id="btn-run-bfs" class="btn btn-sky !py-1.5 !px-3 !text-xs">
+                            Bandingkan BFS
+                        </button>
+                    </div>
+                </div>
+                <div id="inspector-result-text" class="text-xs px-3.5 py-2.5 rounded-lg bg-black/45 border border-white/5 border-l-2 border-l-amber-500 text-slate-300 font-mono leading-relaxed">
+                    Pilih titik awal dan tujuan untuk membandingkan rute berbobot (Dijkstra) dengan rute hop minimum (BFS).
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- KANAN: Command Dock, Pesan Item, & Tab Antrean/Riwayat -->
+    <section class="lg:col-span-5 xl:col-span-4 flex flex-col gap-4">
+
+        <!-- Kontrol Kurir (Command Dock) -->
+        <div class="panel p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="panel-title">
+                    <svg class="ic w-4 h-4 text-gold"><use href="#i-play"/></svg>
+                    Kontrol Kurir
+                </h2>
+                <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400">Live Dispatch</span>
+            </div>
+            <div class="flex flex-col gap-2.5">
+                <button id="btn-deliver-next" class="btn btn-green w-full !py-3 !text-sm">
+                    <svg class="ic w-4 h-4"><use href="#i-play"/></svg> Terbangkan Kurir
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-return-base" class="btn btn-ghost !py-2 !text-xs">
+                        <svg class="ic w-3.5 h-3.5"><use href="#i-home"/></svg> Return to Base
+                    </button>
+                    <button id="btn-tick-time" class="btn btn-ghost !py-2 !text-xs">
+                        <svg class="ic w-3.5 h-3.5"><use href="#i-clock"/></svg> +30 Detik
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pesan Item -->
+        <div class="panel p-4">
+            <div class="flex items-center justify-between mb-3.5">
+                <h2 class="panel-title text-gold">
+                    <svg class="ic w-4 h-4"><use href="#i-cart"/></svg>
+                    Pesan Item
+                </h2>
+                <span class="tag tag-green">Enqueue</span>
+            </div>
+
+            <div class="space-y-3.5">
+                <div>
+                    <div class="section-label"><svg class="ic w-3.5 h-3.5"><use href="#i-users"/></svg> Hero Pemesan</div>
+                    <div id="hero-cards-grid" class="space-y-1.5"></div>
+                    <select id="hero-select" class="hidden"></select>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between">
+                        <div class="section-label"><svg class="ic w-3.5 h-3.5"><use href="#i-box"/></svg> Item Shop</div>
+                        <div class="text-[11px] text-slate-400 flex items-center gap-1.5 -mt-2">
+                            <i class="inline-block w-2 h-2 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444]"></i> Prioritas darurat
+                        </div>
+                    </div>
+                    <div id="item-grid" class="grid grid-cols-4 gap-2"></div>
+                    <select id="item-select" class="hidden">
+                        <option value="Bottle|675|true">Bottle</option>
+                        <option value="Healing Salve|100|true">Healing Salve</option>
+                        <option value="Observer Ward|0|true">Observer Ward</option>
+                        <option value="Power Treads|1400|false">Power Treads</option>
+                        <option value="Blink Dagger|2250|false">Blink Dagger</option>
+                        <option value="Black King Bar|4050|false">Black King Bar</option>
+                        <option value="Aghanim Scepter|4200|false">Aghanim's Scepter</option>
+                        <option value="Divine Rapier|5600|false">Divine Rapier</option>
+                    </select>
+                    <div id="item-summary" class="mt-2 px-2.5 py-1.5 rounded-lg bg-black/30 border border-white/5 text-xs text-slate-400 min-h-[28px] flex items-center"></div>
+                </div>
+
+                <div>
+                    <div class="section-label"><svg class="ic w-3.5 h-3.5"><use href="#i-pin"/></svg> Tujuan Pengiriman</div>
+                    <select id="target-location-select" class="field w-full"></select>
+                </div>
+
+                <button id="btn-submit-order" class="btn btn-gold w-full !py-2.5">Tambahkan ke Antrean</button>
+            </div>
+        </div>
+
+        <!-- Tabbed Panel: Antrean & Riwayat -->
+        <div class="panel overflow-hidden flex flex-col">
+            <div class="panel-head !py-2 !px-3 flex items-center justify-between">
+                <div class="flex items-center gap-1 bg-black/40 p-1 rounded-lg border border-dota-border" role="tablist">
+                    <button id="tab-btn-queue" type="button" class="tab-btn active" role="tab" aria-selected="true">
+                        <svg class="ic w-3.5 h-3.5"><use href="#i-list"/></svg>
+                        <span>Antrean</span>
+                        <span id="queue-count" class="tab-badge">0</span>
+                    </button>
+                    <button id="tab-btn-history" type="button" class="tab-btn" role="tab" aria-selected="false">
+                        <svg class="ic w-3.5 h-3.5"><use href="#i-scroll"/></svg>
+                        <span>Riwayat</span>
+                        <span id="history-count" class="tab-badge">0</span>
+                    </button>
+                </div>
+                <span id="active-tab-tag" class="tag tag-sky">FIFO</span>
+            </div>
+
+            <div id="tab-panel-queue" class="p-4">
+                <div id="queue-container" class="space-y-2 max-h-[260px] overflow-y-auto pr-1"></div>
+            </div>
+
+            <div id="tab-panel-history" class="p-4 hidden">
+                <div class="overflow-x-auto max-h-[260px] overflow-y-auto pr-1">
                     <table class="w-full text-left text-xs border-collapse">
                         <thead>
-                            <tr class="border-b border-slate-800 text-slate-400 text-[11px] uppercase tracking-wider">
+                            <tr class="border-b border-dota-border text-slate-400 text-[10px] uppercase tracking-wider">
                                 <th class="pb-2 font-semibold">ID</th>
                                 <th class="pb-2 font-semibold">Waktu</th>
                                 <th class="pb-2 font-semibold">Hero</th>
                                 <th class="pb-2 font-semibold">Item</th>
                                 <th class="pb-2 font-semibold">Jarak</th>
-                                <th class="pb-2 font-semibold">Rute Optimal</th>
+                                <th class="pb-2 font-semibold">Rute</th>
                             </tr>
                         </thead>
-                        <tbody id="history-tbody" class="divide-y divide-slate-800/60 text-slate-300">
-                            <!-- Generated dynamically by app.js -->
-                        </tbody>
+                        <tbody id="history-tbody" class="divide-y divide-white/5 text-slate-300"></tbody>
                     </table>
                 </div>
             </div>
-        </section>
-    </main>
+        </div>
 
-    <!-- Floating Toast Notification -->
-    <div id="toast" class="fixed bottom-6 right-6 z-50 pointer-events-none opacity-0 translate-y-6 transition-all duration-300 bg-slate-900 border-l-4 border-amber-500 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-semibold max-w-md"></div>
+    </section>
+</main>
 
-    <script src="app.js"></script>
+<div id="toast" class="fixed bottom-6 right-6 z-50 pointer-events-none opacity-0 translate-y-6 transition-all duration-300 bg-[#0c111b]/95 backdrop-blur-md border border-dota-border border-l-4 border-l-amber-500 text-white px-5 py-3 rounded-lg shadow-2xl text-sm font-semibold max-w-md whitespace-pre-line"></div>
+
+<script src="app.js"></script>
 </body>
 </html>

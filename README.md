@@ -17,9 +17,9 @@ Program mengimplementasikan backend komputasi struktur data menggunakan **C++ mu
                       ▼
 [ BACKEND ENGINE (C++17 Standalone Server - Port 8080) ]
    ├── Manual ADT Queue (Antrean Pemesanan Item & Priority Triage)
-   ├── Manual ADT Graph (Peta Pangkalan, Tower, River, & Secret Shop)
-   ├── Algoritma BFS (Breadth-First Search untuk Rute Terpendek)
-   └── SQLite3 Database (Penyimpanan Status Pertandingan & Antrean)
+   ├── Manual ADT Weighted Graph (Peta Pangkalan, Tower, River, & Secret Shop)
+   ├── Algoritma Dijkstra & BFS (Rute Jarak Terpendek & Pembanding Hop)
+   └── SQLite3 Database (Penyimpanan Status Pertandingan, Antrean, & Riwayat)
 ```
 
 ---
@@ -33,22 +33,22 @@ Program mengimplementasikan backend komputasi struktur data menggunakan **C++ mu
 * **Fitur Batal Pesanan:** Mendukung pembatalan pesanan spesifik (`cancelDeliveryOrder`) di posisi manapun di dalam antrean, serta mengembalikan *gold* ke hero.
 
 ### 2. Struktur Data Non-Linier: **Manual ADT Dota Map Graph (`src/Graph.h`)**
-* **Implementasi:** *Adjacency List* manual pointer (*MapVertexNode* dan *MapEdgeNode*).
+* **Implementasi:** *Adjacency List* manual pointer (*MapVertexNode* dan *MapEdgeNode*) dengan bobot jarak dalam meter.
 * **Waypoints (10 Titik):**
   1. `Radiant Fountain` (Base & Main Shop)
-  2. `Radiant Mid T3 Tower`
-  3. `Radiant Mid T2 Tower`
-  4. `Radiant Mid T1 Tower`
+  2. `Radiant Mid T3`
+  3. `Radiant Mid T2`
+  4. `Radiant Mid T1`
   5. `River Mid` (Clash Zone)
   6. `Top Lane & Secret Shop`
   7. `Bot Lane (Safelane)`
   8. `Roshan Pit`
-  9. `Dire Mid T1 Tower`
+  9. `Dire Mid T1`
   10. `Dire Fountain`
 
-### 3. Algoritma Graf: **BFS (Breadth-First Search) Traverser**
-* **Fungsi:** Menghitung rute terpendek (*minimum hop waypoints*) dari lokasi kurir saat ini ke lokasi hero tujuan.
-* **Trace Eksplorasi:** Mencatat urutan setiap node yang dieksplorasi (`visitedOut[]`) dan merekonstruksi jalur via array `parent[]`.
+### 3. Algoritma Graf: **Dijkstra (Utama) & BFS (Pembanding)**
+* **Algoritma Dijkstra (`findCourierRouteDijkstra`):** Menghitung rute terpendek berdasarkan akumulasi bobot jarak terkecil (meter) dari posisi kurir ke titik tujuan pengiriman, lengkap dengan estimasi waktu terbang dan urutan relaksasi node (`visitedOut[]`).
+* **Algoritma BFS (`findCourierRouteBFS`):** Traversal *Breadth-First Search* (*unweighted shortest hops*) sebagai pembanding jumlah lompatan antar waypoint.
 
 ---
 
@@ -59,8 +59,8 @@ Program mengimplementasikan backend komputasi struktur data menggunakan **C++ mu
 3. **Melihat Antrean Pesanan:** Daftar antrean real-time dengan status prioritas dan timestamp.
 4. **Membatalkan Pesanan:** Tombol `✖ Batal` pada item antrean yang mengembalikan refund gold ke hero.
 5. **Melihat Peta Pengiriman:** Minimap SVG interaktif lengkap dengan sungai, koridor, dan waypoint.
-6. **Mencari Rute Menggunakan BFS:** Fitur *BFS Inspector* untuk menguji dan memvisualisasikan cara kerja algoritma pencarian BFS antar dua titik manapun di peta.
-7. **Memproses Pengiriman Kurir:** Tombol `🚀 Terbangkan Kurir` yang menganimasikan kurir terbang melintasi rute BFS dari Base menuju Hero secara dinamis.
+6. **Mencari Rute Menggunakan Dijkstra & BFS:** Fitur *Route Inspector* untuk menguji dan membandingkan rute optimal berbobot (Dijkstra) dengan rute hop minimum (BFS) antar dua titik manapun di peta.
+7. **Memproses Pengiriman Kurir:** Tombol `🚀 Terbangkan Kurir` yang menganimasikan kurir terbang melintasi rute optimal Dijkstra menuju lokasi pengiriman secara dinamis.
 8. **Melihat Riwayat Pengiriman:** Tabel histori seluruh pengiriman yang berhasil diselesaikan beserta rute yang dilewati.
 
 ---
@@ -101,12 +101,13 @@ dota2/
 │   └── tasks.json            # Konfigurasi build VS Code
 ├── src/
 │   ├── Queue.h / .cpp        # Manual ADT Queue & Pembatalan Pesanan
-│   ├── Graph.h / .cpp        # Manual ADT Graph & Algoritma BFS
+│   ├── Graph.h / .cpp        # Manual ADT Weighted Graph, Dijkstra & BFS
 │   ├── DotaEngine.h / .cpp   # Engine Game, Hero, Kurir, & Riwayat
 │   ├── Database.h / .cpp     # SQLite3 Persistence (Save/Load)
 │   ├── HttpServer.h / .cpp   # C++ Native Winsock HTTP/REST API Server
 │   └── main.cpp              # Entry Point (Web Server & CLI Fallback)
 ├── web/
+│   ├── Image/                # Aset gambar minimap DOTA 2
 │   ├── index.html            # Dashboard Frontend DOTA 2
 │   ├── style.css             # Tema DOTA 2 & Styling SVG Minimap
 │   └── app.js                # Logika Peta SVG, Animasi Kurir, & Audio API

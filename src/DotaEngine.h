@@ -9,7 +9,8 @@
 enum CourierState {
     COURIER_IDLE_AT_BASE,
     COURIER_DELIVERING,
-    COURIER_RETURNING
+    COURIER_RETURNING,
+    COURIER_IDLE_AT_FIELD
 };
 
 // Data Hero dalam Pertandingan
@@ -87,6 +88,7 @@ public:
     bool kembalikanKurirKeBase(std::string& routeMsg, int pathOut[], int& pathLen);
 
     // Format Data ke JSON untuk Konsumsi Frontend Website
+    static std::string escapeJson(const std::string& input);
     std::string getStateAsJson();
     std::string getDijkstraRouteAsJson(int startId, int targetId);
     std::string getBfsRouteAsJson(int startId, int targetId);
